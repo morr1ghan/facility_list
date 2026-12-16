@@ -49,7 +49,7 @@
                         <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
                             <span id="gas-sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-white text-[10px] sm:text-[11px] font-semibold">
                                 <span id="gas-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
-                                <span id="gas-sync-text">Cloudflare D1 연결 중...</span>
+                                <span id="gas-sync-text"> 연결 중...</span>
                             </span>
                         </div>
                     </div>
@@ -842,7 +842,7 @@
                     if (showNotify && targetMode === activeMode) showToast(`${targetCfg.label} 데이터를 불러왔습니다.`, 'success');
                 } else if (res && res.ok && !res.state) {
                     if (targetMode === activeMode) {
-                        setSyncStatus('ok', `Cloudflare D1 연결됨 (${tabRuntime[targetMode].state[targetCfg.listKey].length}대)`);
+                        setSyncStatus('ok', ` 연결됨 (${tabRuntime[targetMode].state[targetCfg.listKey].length}대)`);
                     }
                 }
             } catch (err) {
@@ -1436,7 +1436,7 @@
                 if (res && res.ok) {
                     wasteItems = Array.isArray(res.waste) ? res.waste.map(x => ({ ...x, photo: x.photoUrl || x.photo || '' })) : [];
                     renderWasteAll();
-                    setSyncStatus('ok', `Cloudflare D1 폐기물 동기화 (${wasteItems.length}건)`);
+                    setSyncStatus('ok', `폐기물 동기화 (${wasteItems.length}건)`);
                     if (notify) showToast('폐기물 목록을 불러왔습니다.', 'success');
                 }
             } catch (e) { setSyncStatus('error', '동기화 실패'); }
@@ -1583,7 +1583,7 @@
             setSyncStatus('syncing', 'D1 일괄폐기 중...');
             try {
                 await apiPost({ action: 'bulkDisposeWaste', scope: g });
-                setSyncStatus('ok', `Cloudflare D1 폐기물 동기화 (${wasteItems.length}건)`);
+                setSyncStatus('ok', `폐기물 동기화 (${wasteItems.length}건)`);
             } catch (err) {
                 setSyncStatus('error', '일괄폐기 실패');
             }
