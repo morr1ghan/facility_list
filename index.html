@@ -49,7 +49,7 @@
                         <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
                             <span id="gas-sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-white text-[10px] sm:text-[11px] font-semibold">
                                 <span id="gas-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
-                                <span id="gas-sync-text">구글 시트 연결 중...</span>
+                                <span id="gas-sync-text">Cloudflare D1 연결 중...</span>
                             </span>
                         </div>
                     </div>
@@ -584,7 +584,7 @@
                     <div><label class="block font-semibold mb-1">철거일 *</label><input type="date" id="form-remove-date" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div>
-                    <label class="block font-semibold mb-1">사진 (800px JPEG 압축 저장 · 목록에서는 숨김)</label>
+                    <label class="block font-semibold mb-1">사진 (800px JPEG 압축 후 D1 저장 · 목록에서는 숨김)</label>
                     <input type="file" id="form-photo-input" accept="image/*" capture="environment" onchange="handlePhotoSelected(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#dce8f9] file:text-[#2155A4] file:font-bold">
                     <div id="photo-preview-box" class="mt-2 hidden items-center gap-3 bg-[#f3f7fd] p-2.5 rounded-xl border border-[#d6e4f7]">
                         <img id="photo-preview-img" src="" alt="미리보기" class="w-16 h-16 object-cover rounded-lg border border-slate-200">
@@ -633,32 +633,26 @@
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <script>
-        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycby8v4i9MoiOZEydTvmrmIh9U7WdlYt_vKFIk83cImC5Kc-Vb8_fFw20C1pgKfDUEeyoJQ/exec';
+        const CF_WORKER_URL = 'https://facility-api.morr1ghan427.workers.dev';
 
-        function apiGet(params) {
-            return new Promise((resolve, reject) => {
-                const cbName = '__gas_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-                const script = document.createElement('script');
-                const timer = setTimeout(() => { cleanup(); reject(new Error('응답 시간 초과')); }, 15000);
-                function cleanup() { clearTimeout(timer); delete window[cbName]; if (script.parentNode) script.parentNode.removeChild(script); }
-                window[cbName] = (data) => { cleanup(); resolve(data); };
-                const url = new URL(GAS_API_URL);
-                Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-                url.searchParams.set('callback', cbName);
-                script.src = url.toString();
-                script.onerror = () => { cleanup(); reject(new Error('API 로드 실패')); };
-                document.body.appendChild(script);
-            });
+        async function apiGet(params) {
+            const url = new URL(CF_WORKER_URL);
+            Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+            const res = await fetch(url.toString(), { cache: 'no-store' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return await res.json();
         }
 
         async function apiPost(payload) {
-            await fetch(GAS_API_URL, {
+            const res = await fetch(CF_WORKER_URL, {
                 method: 'POST',
-                mode: 'no-cors',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
-            return { ok: true, lastSaved: getTodayStr() + ' 저장됨' };
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            if (data && data.ok === false) throw new Error(data.error || '서버 오류');
+            return data;
         }
 
         const DEFAULT_BUILDINGS = ['608관', '609관', '610관', '611관', '703관', '801관', '802관', '806관', '809관', '811관', '812관', '902관', '903관', '906관', '907관'];
@@ -816,7 +810,7 @@
             const targetCfg = DEVICE_CONFIGS[targetMode];
             if (isBackground && (isSavingToCloud || pendingCloudSave || isSyncingFromCloud || isUserEditingNow())) return;
             isSyncingFromCloud = true;
-            if (targetMode === activeMode && !isBackground) setSyncStatus('syncing', `${targetCfg.label} 시트 불러오는 중...`);
+            if (targetMode === activeMode && !isBackground) setSyncStatus('syncing', `${targetCfg.label} D1 불러오는 중...`);
 
             try {
                 const res = await apiGet({ action: 'loadState', mode: targetMode });
@@ -834,14 +828,18 @@
                             tabRuntime[targetMode].selectedIds.clear();
                             renderAll();
                         }
-                        setSyncStatus('ok', `시트 실시간 동기화 (${nextNormalized[targetCfg.listKey].length}대)`);
+                        setSyncStatus('ok', `Cloudflare D1 동기화 (${nextNormalized[targetCfg.listKey].length}대)`);
                     }
                     if (showNotify && targetMode === activeMode) showToast(`${targetCfg.label} 데이터를 불러왔습니다.`, 'success');
+                } else if (res && res.ok && !res.state) {
+                    if (targetMode === activeMode) {
+                        setSyncStatus('ok', `Cloudflare D1 연결됨 (${tabRuntime[targetMode].state[targetCfg.listKey].length}대)`);
+                    }
                 }
             } catch (err) {
                 isSyncingFromCloud = false;
                 if (targetMode === activeMode && !isBackground) {
-                    setSyncStatus('error', `${targetCfg.label} 시트 연결 실패`);
+                    setSyncStatus('error', `${targetCfg.label} D1 연결 실패`);
                     showToast(`연결 오류: ${err.message}`, 'error');
                 }
             }
@@ -858,14 +856,14 @@
         async function pushStateToGoogleSheet(targetMode = activeMode) {
             if (isSavingToCloud) { pendingCloudSave = true; return; }
             isSavingToCloud = true;
-            if (targetMode === activeMode) setSyncStatus('syncing', '시트 저장 중...');
+            if (targetMode === activeMode) setSyncStatus('syncing', 'D1 저장 중...');
             try {
                 const res = await apiPost({ action: 'saveState', mode: targetMode, state: tabRuntime[targetMode].state });
                 isSavingToCloud = false;
                 if (targetMode === activeMode) setSyncStatus('ok', res.lastSaved || '자동저장 완료');
             } catch (_) {
                 isSavingToCloud = false;
-                if (targetMode === activeMode) setSyncStatus('error', '저장 실패');
+                if (targetMode === activeMode) setSyncStatus('error', 'D1 저장 실패');
             }
             if (pendingCloudSave) { pendingCloudSave = false; pushStateToGoogleSheet(activeMode); }
         }
@@ -1290,19 +1288,19 @@
             pipe: ['가스배관', '위생배관', '밸브·계량기류', '보온재·행거류', '기타 배관자재'],
             hvac: ['스탠드형 에어컨', '벽걸이형 에어컨', '천장형(1way/2way/4way)', '실외기', '가스온풍기/GHP/EHP', '기타 냉난방기기']
         };
-        let wasteItems = [], wasteCollapsed = { pipe: false, hvac: false }, wasteDraftPhoto = '';
+        let wasteItems = [], wasteCollapsed = { pipe: false, hvac: false }, wasteDraftPhoto = '', wastePhotoRemoved = false;
 
         async function syncWasteFromSheet(notify = false) {
-            setSyncStatus('syncing', '폐기물 시트 동기화 중...');
+            setSyncStatus('syncing', '폐기물 D1 동기화 중...');
             try {
                 const res = await apiGet({ action: 'loadState', mode: 'waste' });
                 if (res && res.ok) {
-                    wasteItems = Array.isArray(res.waste) ? res.waste : [];
+                    wasteItems = Array.isArray(res.waste) ? res.waste.map(x => ({ ...x, photo: x.photoUrl || x.photo || '' })) : [];
                     renderWasteAll();
-                    setSyncStatus('ok', `폐기물 동기화 완료 (${wasteItems.length}건)`);
+                    setSyncStatus('ok', `Cloudflare D1 폐기물 동기화 (${wasteItems.length}건)`);
                     if (notify) showToast('폐기물 목록을 불러왔습니다.', 'success');
                 }
-            } catch (e) { setSyncStatus('error', '폐기물 동기화 실패'); }
+            } catch (e) { setSyncStatus('error', '폐기물 D1 동기화 실패'); }
         }
         function toggleWasteCollapse(g) {
             wasteCollapsed[g] = !wasteCollapsed[g];
@@ -1353,6 +1351,7 @@
                     const canvas = document.createElement('canvas'); canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
                     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
                     wasteDraftPhoto = canvas.toDataURL('image/jpeg', 0.72);
+                    wastePhotoRemoved = false;
                     document.getElementById('photo-preview-img').src = wasteDraftPhoto;
                     document.getElementById('photo-preview-info').textContent = `${canvas.width}x${canvas.height} 압축됨`;
                     document.getElementById('photo-preview-box').classList.remove('hidden'); document.getElementById('photo-preview-box').classList.add('flex');
@@ -1361,9 +1360,18 @@
             };
             reader.readAsDataURL(file);
         }
-        function clearPhotoInput() { wasteDraftPhoto = ''; document.getElementById('form-photo-input').value = ''; document.getElementById('photo-preview-box').classList.add('hidden'); }
+        function clearPhotoInput() {
+            wasteDraftPhoto = '';
+            wastePhotoRemoved = true;
+            document.getElementById('form-photo-input').value = '';
+            document.getElementById('photo-preview-box').classList.add('hidden');
+        }
         function openWasteModal(editId = '') {
-            clearPhotoInput();
+            wasteDraftPhoto = '';
+            wastePhotoRemoved = false;
+            document.getElementById('form-photo-input').value = '';
+            document.getElementById('photo-preview-box').classList.add('hidden');
+
             if (editId) {
                 const it = wasteItems.find(x => String(x.id) === String(editId)); if (!it) return;
                 document.getElementById('edit-waste-id').value = it.id; document.getElementById('form-category-group').value = it.categoryGroup;
@@ -1371,7 +1379,14 @@
                 document.getElementById('form-asset-no').value = it.assetNo || ''; document.getElementById('form-w-model').value = it.model;
                 document.getElementById('form-w-maker').value = it.maker; document.getElementById('form-qty').value = it.qty || 1;
                 document.getElementById('form-mfg-date').value = it.mfgDate || ''; document.getElementById('form-remove-date').value = it.removeDate || '';
-                if (it.photo) { wasteDraftPhoto = it.photo; document.getElementById('photo-preview-img').src = it.photo; document.getElementById('photo-preview-box').classList.remove('hidden'); document.getElementById('photo-preview-box').classList.add('flex'); }
+                const existingPhoto = it.photo || it.photoUrl || '';
+                if (existingPhoto) {
+                    wasteDraftPhoto = existingPhoto;
+                    document.getElementById('photo-preview-img').src = existingPhoto;
+                    document.getElementById('photo-preview-info').textContent = '기존 등록 사진';
+                    document.getElementById('photo-preview-box').classList.remove('hidden');
+                    document.getElementById('photo-preview-box').classList.add('flex');
+                }
             } else {
                 document.getElementById('edit-waste-id').value = ''; document.getElementById('waste-form').reset();
                 document.getElementById('form-category-group').value = 'pipe'; onCategoryGroupChange();
@@ -1384,28 +1399,60 @@
             e.preventDefault();
             const editId = document.getElementById('edit-waste-id').value;
             const rec = {
-                id: editId || ('W-' + Date.now()), categoryGroup: document.getElementById('form-category-group').value,
-                photo: wasteDraftPhoto, location: document.getElementById('form-location').value.trim(),
-                assetNo: document.getElementById('form-asset-no').value.trim(), model: document.getElementById('form-w-model').value.trim(),
-                maker: document.getElementById('form-w-maker').value.trim(), qty: Number(document.getElementById('form-qty').value) || 1,
-                mfgDate: document.getElementById('form-mfg-date').value, removeDate: document.getElementById('form-remove-date').value,
+                id: editId || ('W-' + Date.now()),
+                categoryGroup: document.getElementById('form-category-group').value,
+                photo: wastePhotoRemoved ? '' : wasteDraftPhoto,
+                photoUrl: wastePhotoRemoved ? '' : wasteDraftPhoto,
+                photoDataUrl: wastePhotoRemoved ? '' : wasteDraftPhoto,
+                removePhoto: wastePhotoRemoved,
+                location: document.getElementById('form-location').value.trim(),
+                assetNo: document.getElementById('form-asset-no').value.trim(),
+                model: document.getElementById('form-w-model').value.trim(),
+                maker: document.getElementById('form-w-maker').value.trim(),
+                qty: Number(document.getElementById('form-qty').value) || 1,
+                mfgDate: document.getElementById('form-mfg-date').value,
+                removeDate: document.getElementById('form-remove-date').value,
                 deviceType: document.getElementById('form-device-type').value
             };
             if (editId) wasteItems = wasteItems.map(x => String(x.id) === String(editId) ? rec : x);
             else wasteItems.unshift(rec);
-            closeWasteModal(); renderWasteAll(); await apiPost({ action: 'saveWasteAll', items: wasteItems }); showToast('폐기물이 저장되었습니다.', 'success');
+            closeWasteModal(); renderWasteAll();
+            setSyncStatus('syncing', 'D1 저장 중...');
+            try {
+                const res = await apiPost({ action: 'upsertWaste', item: rec });
+                setSyncStatus('ok', res.lastSaved || '폐기물 D1 저장 완료');
+                showToast('폐기물이 저장되었습니다.', 'success');
+            } catch (err) {
+                setSyncStatus('error', '폐기물 D1 저장 실패');
+                showToast('저장 오류: ' + err.message, 'error');
+            }
         }
         async function deleteWasteItem(id) {
             if (!confirm('폐기 삭제할까요?')) return;
-            wasteItems = wasteItems.filter(x => String(x.id) !== String(id)); renderWasteAll(); await apiPost({ action: 'saveWasteAll', items: wasteItems });
+            wasteItems = wasteItems.filter(x => String(x.id) !== String(id)); renderWasteAll();
+            setSyncStatus('syncing', 'D1 삭제 중...');
+            try {
+                await apiPost({ action: 'deleteWaste', id });
+                setSyncStatus('ok', `Cloudflare D1 폐기물 동기화 (${wasteItems.length}건)`);
+            } catch (err) {
+                setSyncStatus('error', '폐기물 삭제 실패');
+            }
         }
         async function bulkDisposeWaste(g) {
             if (!confirm('일괄 폐기하여 목록을 비울까요?')) return;
-            wasteItems = g === 'ALL' ? [] : wasteItems.filter(x => x.categoryGroup !== g); renderWasteAll(); await apiPost({ action: 'saveWasteAll', items: wasteItems });
+            wasteItems = g === 'ALL' ? [] : wasteItems.filter(x => x.categoryGroup !== g); renderWasteAll();
+            setSyncStatus('syncing', 'D1 일괄폐기 중...');
+            try {
+                await apiPost({ action: 'bulkDisposeWaste', scope: g });
+                setSyncStatus('ok', `Cloudflare D1 폐기물 동기화 (${wasteItems.length}건)`);
+            } catch (err) {
+                setSyncStatus('error', '일괄폐기 실패');
+            }
         }
         function openWasteDetailModal(id) {
             const it = wasteItems.find(x => String(x.id) === String(id)); if (!it) return;
-            document.getElementById('waste-detail-body').innerHTML = `${it.photo ? `<img src="${it.photo}" class="w-full max-h-72 object-contain rounded-xl bg-slate-100">` : '<div class="p-4 text-center text-slate-400">사진 없음</div>'}<div class="grid grid-cols-2 gap-2 pt-2"><div>위치: <strong>${escapeHtml(it.location)}</strong></div><div>모델명: <strong>${escapeHtml(it.model)}</strong></div><div>제조사: <strong>${escapeHtml(it.maker)}</strong></div><div>수량: <strong>${it.qty}</strong></div><div>철거일: <strong>${escapeHtml(it.removeDate || '-')}</strong></div><div>기기종류: <strong>${escapeHtml(it.deviceType)}</strong></div></div>`;
+            const photoSrc = it.photo || it.photoUrl || '';
+            document.getElementById('waste-detail-body').innerHTML = `${photoSrc ? `<img src="${photoSrc}" class="w-full max-h-72 object-contain rounded-xl bg-slate-100">` : '<div class="p-4 text-center text-slate-400">사진 없음</div>'}<div class="grid grid-cols-2 gap-2 pt-2"><div>위치: <strong>${escapeHtml(it.location)}</strong></div><div>모델명: <strong>${escapeHtml(it.model)}</strong></div><div>제조사: <strong>${escapeHtml(it.maker)}</strong></div><div>수량: <strong>${it.qty}</strong></div><div>철거일: <strong>${escapeHtml(it.removeDate || '-')}</strong></div><div>기기종류: <strong>${escapeHtml(it.deviceType)}</strong></div></div>`;
             document.getElementById('waste-detail-modal').classList.remove('hidden'); document.getElementById('waste-detail-modal').classList.add('flex');
         }
         function closeWasteDetailModal() { document.getElementById('waste-detail-modal').classList.add('hidden'); document.getElementById('waste-detail-modal').classList.remove('flex'); }
@@ -1413,7 +1460,7 @@
         function closeWasteExportModal() { document.getElementById('waste-export-modal').classList.add('hidden'); document.getElementById('waste-export-modal').classList.remove('flex'); }
         function exportWasteExcel(scope) {
             const target = scope === 'ALL' ? wasteItems : wasteItems.filter(x => x.categoryGroup === scope);
-            const rows = target.map(x => ({ '사진': x.photo ? '등록됨' : '미등록', '모델명': x.model || '', '제품명': x.deviceType || '', '제조사': x.maker || '', '수량': Number(x.qty) || 1 }));
+            const rows = target.map(x => ({ '사진': (x.photo || x.photoUrl) ? '등록됨' : '미등록', '모델명': x.model || '', '제품명': x.deviceType || '', '제조사': x.maker || '', '수량': Number(x.qty) || 1 }));
             const ws = XLSX.utils.json_to_sheet(rows); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '폐기물대장');
             XLSX.writeFile(wb, `폐기물_관리대장_${scope}_${getTodayStr()}.xlsx`); closeWasteExportModal();
         }
