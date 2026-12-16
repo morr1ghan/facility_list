@@ -45,7 +45,7 @@
                     </div>
                 </div>
 
-                <!-- 대메뉴 전환: 가스온풍기 / 에어컨 / 폐기물 -->
+                <!-- 대메뉴 전환 -->
                 <div class="inline-flex rounded-xl bg-[#163d7a] p-1 border border-white/15 shrink-0">
                     <button type="button" id="main-tab-heaters" onclick="switchMainModule('heaters')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors text-white/85 hover:text-white">가스온풍기</button>
                     <button type="button" id="main-tab-acs" onclick="switchMainModule('acs')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors text-white/85 hover:text-white">에어컨</button>
@@ -70,23 +70,94 @@
         </div>
     </header>
 
+    <datalist id="model-autocomplete-list"></datalist>
+
     <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
 
-        <!-- [기존 시트 조회 뷰] 가스온풍기 / 에어컨 -->
-        <section id="module-sheet-view" class="hidden bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs p-4 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 pb-3">
-                <div>
-                    <h2 id="sheet-view-title" class="text-base font-extrabold text-[#16325c]">기존 시트 데이터 조회</h2>
-                    <p id="sheet-view-sub" class="text-xs text-slate-500 mt-0.5">구글 시트 연동 데이터를 조회합니다.</p>
+        <!-- [원안 유지] 가스온풍기 / 에어컨 대장 모듈 -->
+        <div id="module-sheet-view" class="hidden space-y-4 sm:space-y-6">
+            <!-- 요약 카드 -->
+            <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs p-3.5 sm:p-5">
+                <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                    <div class="bg-[#dce8f9] rounded-xl p-2.5 sm:p-3.5 border border-[#b8cfef]">
+                        <span id="sheet-stat-label-1" class="text-[11px] sm:text-xs font-medium text-slate-600 block">전체 대수</span>
+                        <span id="sheet-stat-1" class="text-lg sm:text-2xl font-extrabold text-[#2155A4] mt-0.5 inline-block">0</span>
+                    </div>
+                    <div class="bg-emerald-50/70 rounded-xl p-2.5 sm:p-3.5 border border-emerald-100">
+                        <span id="sheet-stat-label-2" class="text-[11px] sm:text-xs font-medium text-emerald-700 block">정상 가동</span>
+                        <span id="sheet-stat-2" class="text-lg sm:text-2xl font-bold text-emerald-700 mt-0.5 inline-block">0</span>
+                    </div>
+                    <div class="bg-[#f3f7fd] rounded-xl p-2.5 sm:p-3.5 border border-[#d6e4f7]">
+                        <span id="sheet-stat-label-3" class="text-[11px] sm:text-xs font-medium text-slate-600 block">점검/기타</span>
+                        <span id="sheet-stat-3" class="text-lg sm:text-2xl font-extrabold text-[#16325c] mt-0.5 inline-block">0</span>
+                    </div>
                 </div>
-                <input type="text" id="sheet-search-input" oninput="renderSheetModule()" placeholder="건물, 호실, 모델명, 제조사 검색..." class="bg-[#edf3fc] border border-slate-200 text-xs rounded-xl px-3 py-2 w-60">
-            </div>
-            <div id="sheet-rows-container" class="divide-y divide-slate-100 text-xs"></div>
-        </section>
+            </section>
+
+            <!-- 접이식 설비 목록 섹션 -->
+            <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
+                <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h2 id="sheet-view-title" class="text-sm sm:text-base font-extrabold text-[#16325c]">가스온풍기 대장</h2>
+                        <span id="sheet-count-badge" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0건</span>
+                        <button type="button" onclick="toggleAccordion('equipment')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
+                            <i id="icon-acc-equipment" data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                            <span id="text-acc-equipment">접기</span>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <input type="text" id="sheet-model-input" list="model-autocomplete-list" oninput="renderSheetModule()" placeholder="모델명 자동완성..." class="bg-white border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-1.5 w-40">
+                        <input type="text" id="sheet-search-input" oninput="renderSheetModule()" placeholder="건물, 호실, 제조사 검색..." class="bg-white border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-1.5 w-44 sm:w-52">
+                    </div>
+                </div>
+                <div id="acc-body-equipment">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead id="sheet-thead" class="bg-[#dce8f9] border-b border-[#b9d0ef] text-xs font-bold text-[#194280] whitespace-nowrap"></thead>
+                            <tbody id="sheet-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                        </table>
+                    </div>
+                    <div id="sheet-empty" class="hidden p-8 text-center text-xs text-slate-500">표시할 데이터가 없습니다.</div>
+                </div>
+            </section>
+
+            <!-- 접이식 건물별 가스주관 개방폐쇄현황 -->
+            <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
+                <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm sm:text-base font-extrabold text-[#16325c]">건물별 가스주관 개방폐쇄현황</h2>
+                        <span id="valve-count-badge" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0개동</span>
+                    </div>
+                    <button type="button" onclick="toggleAccordion('valves')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
+                        <i id="icon-acc-valves" data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                        <span id="text-acc-valves">펼치기</span>
+                    </button>
+                </div>
+                <div id="acc-body-valves" class="hidden p-4">
+                    <div id="valve-status-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
+                </div>
+            </section>
+
+            <!-- 접이식 철거이력 보관함 -->
+            <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
+                <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm sm:text-base font-extrabold text-[#16325c]">철거이력 보관함</h2>
+                        <span id="removal-count-badge" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0건</span>
+                    </div>
+                    <button type="button" onclick="toggleAccordion('removals')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
+                        <i id="icon-acc-removals" data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                        <span id="text-acc-removals">펼치기</span>
+                    </button>
+                </div>
+                <div id="acc-body-removals" class="hidden p-4">
+                    <div id="removal-history-list" class="divide-y divide-slate-100 text-xs"></div>
+                </div>
+            </section>
+        </div>
 
         <!-- [폐기물 관리대장 모듈] -->
         <div id="module-waste-view" class="space-y-4 sm:space-y-6">
-            <!-- 요약 & 일괄폐기 바 -->
             <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs p-3.5 sm:p-5 space-y-3">
                 <div class="grid grid-cols-3 gap-2 sm:gap-3">
                     <div class="bg-[#dce8f9] rounded-xl p-2.5 sm:p-3.5 border border-[#b8cfef]">
@@ -239,7 +310,7 @@
                     </div>
                     <div>
                         <label class="block font-semibold mb-1">모델명 *</label>
-                        <input type="text" id="form-model" required placeholder="예: AR16K5190HV" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
+                        <input type="text" id="form-model" list="model-autocomplete-list" required placeholder="예: AR16K5190HV" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
                     </div>
                     <div>
                         <label class="block font-semibold mb-1">제조사 *</label>
@@ -293,7 +364,7 @@
         </div>
     </div>
 
-    <!-- [모달 3] 엑셀 내보내기 (5개 항목: 사진, 모델명, 제품명, 제조사, 수량) -->
+    <!-- [모달 3] 엑셀 내보내기 -->
     <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
@@ -312,7 +383,7 @@
     </div>
 
     <script>
-        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycby8v4i9MoiOZEydTvmrmIh9U7WdlYt_vKFIk83cImC5Kc-Vb8_fFw20C1pgKfDUEeyoJQ/exec';
+        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwNAVMN8yYhGvWbsWxb9Ux3ANHAt1KsQDi3BtQ2yqbYxvB2H1qPMGZEXgXY2ZAjXGZ6XA/exec';
 
         const DEVICE_TYPE_OPTIONS = {
             pipe: ['가스배관', '위생배관', '밸브·계량기류', '보온재·행거류', '기타 배관자재'],
@@ -324,6 +395,7 @@
             heaters: [],
             acs: [],
             waste: [],
+            accordion: { equipment: false, valves: true, removals: true },
             collapsed: { pipe: false, hvac: false },
             draftPhoto: ''
         };
@@ -384,6 +456,18 @@
             });
         }
 
+        function updateModelAutocomplete() {
+            const set = new Set();
+            [...state.heaters, ...state.acs].forEach((r) => {
+                const m = pickField(r, ['모델명', 'model']);
+                if (m) set.add(m);
+            });
+            const dl = document.getElementById('model-autocomplete-list');
+            if (dl) {
+                dl.innerHTML = Array.from(set).slice(0, 400).map((m) => `<option value="${esc(m)}"></option>`).join('');
+            }
+        }
+
         async function syncFromSheet() {
             setSyncStatus('시트 동기화 중...');
             try {
@@ -392,6 +476,7 @@
                     state.heaters = Array.isArray(data.heaters) ? data.heaters : [];
                     state.acs = Array.isArray(data.acs) ? data.acs : [];
                     state.waste = Array.isArray(data.waste) ? data.waste : [];
+                    updateModelAutocomplete();
                     setSyncStatus(`연결됨 · 폐기물 ${state.waste.length}건 · 온풍기 ${state.heaters.length}건 · 에어컨 ${state.acs.length}건`);
                     renderAll();
                 } else {
@@ -423,45 +508,95 @@
             } else {
                 wasteView.classList.add('hidden');
                 sheetView.classList.remove('hidden');
-                document.getElementById('sheet-view-title').textContent =
-                    mod === 'heaters' ? '가스온풍기 대장 (기존 시트 조회)' : '에어컨 대장 (기존 시트 조회)';
                 renderSheetModule();
             }
         }
 
-        function renderSheetModule() {
-            const q = (document.getElementById('sheet-search-input').value || '').trim().toLowerCase();
-            const rows = state.mainModule === 'heaters' ? state.heaters : state.acs;
-            const filtered = rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
-            const box = document.getElementById('sheet-rows-container');
+        function toggleAccordion(key) {
+            state.accordion[key] = !state.accordion[key];
+            const isHidden = state.accordion[key];
+            const body = document.getElementById('acc-body-' + key);
+            const text = document.getElementById('text-acc-' + key);
+            const icon = document.getElementById('icon-acc-' + key);
+            if (body) body.classList.toggle('hidden', isHidden);
+            if (text) text.textContent = isHidden ? '펼치기' : '접기';
+            if (icon) icon.setAttribute('data-lucide', isHidden ? 'chevron-down' : 'chevron-up');
+            lucide.createIcons();
+        }
 
-            if (!filtered.length) {
-                box.innerHTML = '<div class="py-6 text-center text-slate-400">표시할 시트 데이터가 없습니다. 상단 [시트 동기화]를 눌러 불러오세요.</div>';
-                return;
+        function renderSheetModule() {
+            const isHeater = state.mainModule === 'heaters';
+            const rows = isHeater ? state.heaters : state.acs;
+            const q = (document.getElementById('sheet-search-input').value || '').trim().toLowerCase();
+            const modelQ = (document.getElementById('sheet-model-input').value || '').trim().toLowerCase();
+
+            document.getElementById('sheet-view-title').textContent = isHeater ? '가스온풍기 대장' : '에어컨 대장';
+            document.getElementById('sheet-count-badge').textContent = rows.length + '건';
+
+            const normalCount = rows.filter((r) => pickField(r, ['상태', 'status']).includes('정상')).length;
+            document.getElementById('sheet-stat-1').textContent = rows.length;
+            document.getElementById('sheet-stat-2').textContent = normalCount;
+            document.getElementById('sheet-stat-3').textContent = Math.max(0, rows.length - normalCount);
+
+            const filtered = rows.filter((r) => {
+                const m = pickField(r, ['모델명', 'model']).toLowerCase();
+                if (modelQ && !m.includes(modelQ)) return false;
+                if (!q) return true;
+                return JSON.stringify(r).toLowerCase().includes(q);
+            });
+
+            const thead = document.getElementById('sheet-thead');
+            const tbody = document.getElementById('sheet-tbody');
+            const empty = document.getElementById('sheet-empty');
+
+            if (isHeater) {
+                thead.innerHTML = '<tr><th class="py-2.5 px-3">건물명</th><th class="py-2.5 px-3">층</th><th class="py-2.5 px-3">호실</th><th class="py-2.5 px-3">제조사</th><th class="py-2.5 px-3">모델명</th><th class="py-2.5 px-3">상태</th><th class="py-2.5 px-3">최근점검일</th></tr>';
+                tbody.innerHTML = filtered.slice(0, 200).map((r) => `
+                    <tr class="hover:bg-[#f4f8fe]">
+                        <td class="py-2.5 px-3 font-bold text-[#16325c]">${esc(pickField(r, ['건물명']))}</td>
+                        <td class="py-2.5 px-3 text-slate-600">${esc(pickField(r, ['층']))}</td>
+                        <td class="py-2.5 px-3 font-semibold">${esc(pickField(r, ['호실']))}</td>
+                        <td class="py-2.5 px-3 text-slate-700">${esc(pickField(r, ['제조사']))}</td>
+                        <td class="py-2.5 px-3 font-semibold text-[#2155A4]">${esc(pickField(r, ['모델명']))}</td>
+                        <td class="py-2.5 px-3">${esc(pickField(r, ['상태']))}</td>
+                        <td class="py-2.5 px-3 text-slate-600">${esc(pickField(r, ['최근점검일']))}</td>
+                    </tr>
+                `).join('');
+            } else {
+                thead.innerHTML = '<tr><th class="py-2.5 px-3">건물명</th><th class="py-2.5 px-3">호실</th><th class="py-2.5 px-3">구분/형식</th><th class="py-2.5 px-3">제조사</th><th class="py-2.5 px-3">모델명</th><th class="py-2.5 px-3">냉매</th><th class="py-2.5 px-3">상태</th></tr>';
+                tbody.innerHTML = filtered.slice(0, 200).map((r) => `
+                    <tr class="hover:bg-[#f4f8fe]">
+                        <td class="py-2.5 px-3 font-bold text-[#16325c]">${esc(pickField(r, ['건물명']))}</td>
+                        <td class="py-2.5 px-3 font-semibold">${esc(pickField(r, ['호실']))} ${esc(pickField(r, ['호실명']) ? '(' + pickField(r, ['호실명']) + ')' : '')}</td>
+                        <td class="py-2.5 px-3 text-slate-600">${esc([pickField(r, ['구분']), pickField(r, ['형식'])].filter(Boolean).join(' / '))}</td>
+                        <td class="py-2.5 px-3 text-slate-700">${esc(pickField(r, ['제조사']))}</td>
+                        <td class="py-2.5 px-3 font-semibold text-[#2155A4]">${esc(pickField(r, ['모델명']))}</td>
+                        <td class="py-2.5 px-3 text-slate-600">${esc(pickField(r, ['냉매']))}</td>
+                        <td class="py-2.5 px-3">${esc(pickField(r, ['상태']))}</td>
+                    </tr>
+                `).join('');
             }
 
-            box.innerHTML = filtered.slice(0, 150).map((r) => {
-                const building = pickField(r, ['건물명', 'building']);
-                const floor = pickField(r, ['층']);
-                const room = pickField(r, ['호실', 'room']);
-                const roomName = pickField(r, ['호실명']);
-                const maker = pickField(r, ['제조사', 'maker']);
-                const model = pickField(r, ['모델명', 'model']);
-                const status = pickField(r, ['상태', 'status']);
-                const spec = state.mainModule === 'acs'
-                    ? [pickField(r, ['구분']), pickField(r, ['형식']), pickField(r, ['냉매'])].filter(Boolean).join(' · ')
-                    : [floor ? floor + '층' : '', pickField(r, ['최근점검일'])].filter(Boolean).join(' · ');
+            empty.classList.toggle('hidden', filtered.length > 0);
+            renderValvesAndRemovals();
+        }
 
-                const locText = [building, room, roomName ? `(${roomName})` : ''].filter(Boolean).join(' ');
-                const subText = [maker, spec, status].filter(Boolean).join(' · ');
+        function renderValvesAndRemovals() {
+            const buildings = new Set();
+            [...state.heaters, ...state.acs].forEach((r) => {
+                const b = pickField(r, ['건물명', 'building']);
+                if (b) buildings.add(b);
+            });
+            const bList = Array.from(buildings).sort();
+            document.getElementById('valve-count-badge').textContent = bList.length + '개동';
+            document.getElementById('valve-status-list').innerHTML = bList.length
+                ? bList.map((b) => `<div class="p-2.5 rounded-xl bg-[#f4f8fe] border border-[#d6e4f7] flex items-center justify-between"><span class="font-bold text-[#16325c]">${esc(b)}</span><span class="px-2 py-0.5 rounded bg-[#dce8f9] text-[#2155A4] font-bold">개방 확인</span></div>`).join('')
+                : '<div class="text-slate-400">연동된 건물 데이터가 없습니다.</div>';
 
-                return `
-                    <div class="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                        <div class="font-semibold text-[#16325c]">${esc(locText || '-')} · <span class="text-[#2155A4]">${esc(model || '-')}</span></div>
-                        <div class="text-slate-500">${esc(subText)}</div>
-                    </div>
-                `;
-            }).join('');
+            document.getElementById('removal-count-badge').textContent = state.waste.length + '건';
+            document.getElementById('removal-history-list').innerHTML = state.waste.length
+                ? state.waste.map((w) => `<div class="py-2 flex items-center justify-between gap-2"><span class="font-semibold text-[#16325c]">${esc(w.location)} · ${esc(w.model)} (${Number(w.qty) || 1}개)</span><span class="text-slate-500">철거일 ${esc(w.removeDate || '-')}</span></div>`).join('')
+                : '<div class="text-slate-400">등록된 철거이력이 없습니다.</div>';
         }
 
         function populateFilterOptions() {
