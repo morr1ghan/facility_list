@@ -1184,13 +1184,25 @@
             const bSel = document.getElementById('form-building');
             bSel.innerHTML = [...st().buildings].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
             document.getElementById('item-form').reset(); document.getElementById('edit-item-id').value = '';
-            if (id) {
-                const it = getItems().find(x => x.id === id); if (!it) return;
-                document.getElementById('edit-item-id').value = it.id; bSel.value = it.building;
+           const it = getItems().find(x => x.id === id); if (!it) return;
+                document.getElementById('edit-item-id').value = it.id;
+                bSel.value = it.building;
                 document.getElementById('form-floor').value = isAc ? (it.roomName || it.floor || '') : (it.floor || '');
-                document.getElementById('form-room').value = it.room || ''; document.getElementById('form-status').value = it.status || '정상';
-                document.getElementById('form-note').value = it.note || '';
+                document.getElementById('form-room').value = it.room || '';
+                document.getElementById('form-status').value = it.status || '정상';
+                document.getElementById('form-note').value = isAc ? (it.note || '') : (it.note1 || it.note || '');
                 populateFormDropdowns(it);
+
+                if (isAc) {
+                    document.getElementById('form-ac-cap').value = it.capacity || '';
+                    document.getElementById('form-ac-mfg').value = it.mfgDate || '';
+                    document.getElementById('form-ac-check').value = it.lastCheck || '';
+                } else {
+                    document.getElementById('form-h-install').value = it.installDate || '';
+                    document.getElementById('form-h-recent-check').value = it.recentCheck || '';
+                    document.getElementById('form-h-check').value = it.lastCheck || '';
+                    document.getElementById('form-h-note2').value = it.note2 || '';
+                }
             } else { populateFormDropdowns(null); }
             document.getElementById('item-modal').classList.remove('hidden'); document.getElementById('item-modal').classList.add('flex');
         }
