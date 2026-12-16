@@ -633,10 +633,8 @@
     <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <script>
-        // ★ 여기에 '최종판.v2' 웹 앱 URL(/exec)을 정확히 입력하세요!
         const GAS_API_URL = 'https://script.google.com/macros/s/AKfycby8v4i9MoiOZEydTvmrmIh9U7WdlYt_vKFIk83cImC5Kc-Vb8_fFw20C1pgKfDUEeyoJQ/exec';
 
-        // JSONP / POST API 호출 헬퍼
         function apiGet(params) {
             return new Promise((resolve, reject) => {
                 const cbName = '__gas_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
@@ -729,15 +727,6 @@
 
         function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
         function getTodayStr() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-        function formatShortDate(raw) {
-            if (raw === null || raw === undefined) return { valid: true, value: '' };
-            const str = String(raw).trim();
-            if (!str) return { valid: true, value: '' };
-            const m = str.match(/^(\d{2}|\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})$/);
-            if (!m) return { valid: false, value: str };
-            const y = m[1].length === 2 ? `20${m[1]}` : m[1];
-            return { valid: true, value: `${y}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` };
-        }
         function sortItemsList(items) {
             return (items || []).slice().sort((a, b) => {
                 const bCmp = String(a.building || '').localeCompare(String(b.building || ''), 'ko', { numeric: true });
@@ -920,7 +909,6 @@
             document.getElementById('gas-main-section').classList.toggle('hidden', activeMode !== 'heater');
         }
 
-        // --- 기존 가스온풍기·에어컨 핵심 렌더 함수들 ---
         function toggleGasMainCollapse() { rt().isGasMainCollapsed = !rt().isGasMainCollapsed; syncGasMainCollapseUI(); }
         function syncGasMainCollapseUI() {
             if (activeMode !== 'heater') return;
@@ -1143,7 +1131,6 @@
             document.getElementById('error-code-grid').innerHTML = groups.map(g => `<div class="border border-slate-200 rounded-2xl bg-white overflow-hidden"><div class="px-4 py-3 bg-[#edf3fc] border-b border-slate-100 flex items-center gap-2"><span class="px-2 py-0.5 rounded-md bg-[#2155A4] text-white text-[11px] font-bold">${escapeHtml(g.brand)}</span><h4 class="text-sm font-extrabold">${escapeHtml(g.models)}</h4></div><div class="p-4 space-y-2.5">${(g.codes || []).map(c => `<div class="p-3 rounded-xl bg-[#edf3fc]/70"><div class="flex items-center gap-2 mb-1"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-extrabold">${escapeHtml(c.code)}</span><span class="text-xs font-bold">${escapeHtml(c.symptom)}</span></div><div class="text-xs text-slate-600 whitespace-pre-line">${escapeHtml(c.action)}</div></div>`).join('')}</div></div>`).join('');
         }
 
-        // 모델 자동완성 & 폼 모달
         function populateFormDropdowns(currentItem = null) {
             const items = getItems(), makerSet = new Set(cfg().defaultMakers);
             items.forEach(x => { if (x.maker && x.maker !== '미지정') makerSet.add(String(x.maker).trim()); });
@@ -1184,7 +1171,8 @@
             const bSel = document.getElementById('form-building');
             bSel.innerHTML = [...st().buildings].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
             document.getElementById('item-form').reset(); document.getElementById('edit-item-id').value = '';
-           const it = getItems().find(x => x.id === id); if (!it) return;
+            if (id) {
+                const it = getItems().find(x => x.id === id); if (!it) return;
                 document.getElementById('edit-item-id').value = it.id;
                 bSel.value = it.building;
                 document.getElementById('form-floor').value = isAc ? (it.roomName || it.floor || '') : (it.floor || '');
@@ -1298,7 +1286,6 @@
             closeExportModal();
         }
 
-        // --- 폐기물 모듈 로직 ---
         const WASTE_TYPES = {
             pipe: ['가스배관', '위생배관', '밸브·계량기류', '보온재·행거류', '기타 배관자재'],
             hvac: ['스탠드형 에어컨', '벽걸이형 에어컨', '천장형(1way/2way/4way)', '실외기', '가스온풍기/GHP/EHP', '기타 냉난방기기']
