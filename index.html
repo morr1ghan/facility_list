@@ -31,7 +31,7 @@
 </head>
 <body class="bg-[#e9f0fa] text-[#16325c] antialiased min-h-screen flex flex-col">
 
-    <!-- 상단 헤더 (원본 디자인 및 버튼 위치 그대로 유지) -->
+    <!-- 상단 헤더 -->
     <header class="bg-[#2155A4] border-b border-[#194280] sticky top-0 z-30 shadow-sm">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-0 sm:min-h-16 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
             <div class="flex items-center justify-between gap-2">
@@ -116,9 +116,9 @@
         </div>
     </header>
 
-    <!-- [기존 원안] 가스온풍기 / 에어컨 메인 영역 -->
+    <!-- 가스온풍기 / 에어컨 메인 영역 -->
     <main id="equipment-main-wrap" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
-        <!-- 1. 건물 그룹(600/700/800/900관/기타) + 세부 건물 2단 선택 및 요약 카드 -->
+        <!-- 1. 건물 그룹 + 세부 건물 2단 선택 및 요약 카드 -->
         <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
             <div class="space-y-2">
                 <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5">
@@ -415,7 +415,7 @@
         </section>
     </main>
 
-    <!-- [기존 모달 1~5] 기기 등록/수정, 건물관리, 엑셀가져오기, 양식내보내기, 철거사유 -->
+    <!-- [모달 1~5] 기기 등록/수정, 건물관리, 엑셀가져오기, 양식내보내기, 철거사유 -->
     <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto" onclick="handleModalBackdropClick(event, 'item-modal', closeItemModal)">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
@@ -721,6 +721,15 @@
 
         function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
         function getTodayStr() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+        function formatShortDate(raw) {
+            if (raw === null || raw === undefined) return { valid: true, value: '' };
+            const str = String(raw).trim();
+            if (!str) return { valid: true, value: '' };
+            const m = str.match(/^(\d{2}|\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})$/);
+            if (!m) return { valid: false, value: str };
+            const y = m[1].length === 2 ? `20${m[1]}` : m[1];
+            return { valid: true, value: `${y}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` };
+        }
         function sortItemsList(items) {
             return (items || []).slice().sort((a, b) => {
                 const bCmp = String(a.building || '').localeCompare(String(b.building || ''), 'ko', { numeric: true });
@@ -935,9 +944,37 @@
                     <td class="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap"><button type="button" onclick="deleteGasMainRow('${v.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
                 </tr>`;
             }).join('');
+
             document.getElementById('gas-main-mobile-list').innerHTML = list.map(v => {
                 const isOpen = v.status === '개방';
-                return `<div class="p-4 space-y-3 bg-white"><div class="flex items-center justify-between gap-2"><span class="text-sm font-extrabold text-slate-900">${escapeHtml(v.building)}</span><div class="flex items-center gap-2"><button type="button" onclick="toggleGasMainStatus('${v.id}')" class="relative inline-flex h-6 w-11 rounded-full border-2 border-transparent ${isOpen ? 'bg-emerald-600' : 'bg-slate-300'}"><span class="inline-block h-5 w-5 rounded-full bg-white shadow ${isOpen ? 'translate-x-5' : 'translate-x-0'}"></span></button><button type="button" onclick="deleteGasMainRow('${v.id}')" class="p-1 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div></div>`;
+                return `
+                    <div class="p-4 space-y-3 bg-white">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-extrabold text-slate-900">${escapeHtml(v.building)}</span>
+                                <span class="text-xs font-bold px-2 py-0.5 rounded-md ${isOpen ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${isOpen ? '개방됨' : '폐쇄됨'}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" role="switch" aria-checked="${isOpen}" onclick="toggleGasMainStatus('${v.id}')" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${isOpen ? 'bg-emerald-600' : 'bg-slate-300'}">
+                                    <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${isOpen ? 'translate-x-5' : 'translate-x-0'}"></span>
+                                </button>
+                                <button type="button" onclick="deleteGasMainRow('${v.id}')" title="삭제" class="p-1 rounded-lg text-slate-400 hover:text-rose-600 transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">개방일자</label>
+                                <input type="text" value="${escapeHtml(v.openDate || '')}" placeholder="예: 26.11.09" onchange="updateGasMainField('${v.id}', 'openDate', this)" class="w-full px-2.5 py-2 rounded-lg text-xs font-semibold border ${isOpen && v.openDate ? 'bg-emerald-50/50 border-emerald-200 text-emerald-700' : 'bg-[#edf3fc] border-slate-200 text-slate-700 placeholder:text-slate-400'}">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-1">폐쇄일자</label>
+                                <input type="text" value="${escapeHtml(v.closeDate || '')}" placeholder="예: 26.03.31" onchange="updateGasMainField('${v.id}', 'closeDate', this)" class="w-full px-2.5 py-2 rounded-lg text-xs font-semibold border border-dashed border-slate-300 bg-[#edf3fc] text-slate-700 placeholder:text-slate-400">
+                            </div>
+                        </div>
+                        <input type="text" value="${escapeHtml(v.note || '')}" placeholder="비고 (밸브 위치, 압력 상태 등 입력...)" onchange="updateGasMainField('${v.id}', 'note', this)" class="w-full px-3 py-2 rounded-lg text-xs text-slate-700 placeholder:text-slate-400 bg-[#edf3fc] focus:bg-white border border-slate-200 focus:border-[#2155A4] focus:outline-none">
+                    </div>`;
             }).join('');
         }
         function addGasMainRow(e) {
@@ -946,6 +983,7 @@
             const name = inp.value.trim(); if (!name) return;
             tabRuntime.heater.state.gasMainList.push({ id: `valve_${Date.now()}`, building: name, status: '개방', openDate: getTodayStr(), closeDate: '', note: '' });
             inp.value = ''; saveLocalForMode('heater'); pushStateToGoogleSheet('heater'); renderGasMainSection(); lucide.createIcons();
+            showToast(`${name} 가스주관이 추가되었습니다.`, 'success');
         }
         function toggleGasMainStatus(id) {
             const t = (tabRuntime.heater.state?.gasMainList || []).find(x => x.id === id); if (!t) return;
@@ -953,14 +991,23 @@
             if (nextOpen && !t.openDate) t.openDate = getTodayStr();
             if (!nextOpen && !t.closeDate) t.closeDate = getTodayStr();
             saveLocalForMode('heater'); pushStateToGoogleSheet('heater'); renderGasMainSection(); lucide.createIcons();
+            showToast(`${t.building} 주관 → ${t.status}`, 'success');
         }
         function updateGasMainField(id, field, el) {
             const t = (tabRuntime.heater.state?.gasMainList || []).find(x => x.id === id); if (!t) return;
-            t[field] = el.value.trim(); saveLocalForMode('heater'); pushStateToGoogleSheet('heater'); showToast('저장되었습니다.', 'success');
+            if (field === 'openDate' || field === 'closeDate') {
+                const p = formatShortDate(el.value);
+                if (!p.valid) { showToast('날짜 형식을 확인하세요. (예: 26.11.09)', 'error'); el.value = t[field] || ''; return; }
+                t[field] = p.value; el.value = p.value;
+            } else {
+                t[field] = el.value.trim();
+            }
+            saveLocalForMode('heater'); pushStateToGoogleSheet('heater'); showToast('저장되었습니다.', 'success');
         }
         function deleteGasMainRow(id) {
             tabRuntime.heater.state.gasMainList = (tabRuntime.heater.state.gasMainList || []).filter(x => x.id !== id);
             saveLocalForMode('heater'); pushStateToGoogleSheet('heater'); renderGasMainSection(); lucide.createIcons();
+            showToast('삭제되었습니다.', 'info');
         }
 
         function toggleLedgerCollapse() { rt().isLedgerCollapsed = !rt().isLedgerCollapsed; syncCollapseUI(); lucide.createIcons(); }
@@ -1024,7 +1071,10 @@
             if (s === '점검필요') return '<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-[#1d4b8f] whitespace-nowrap">▲ 점검필요</span>';
             return '<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 whitespace-nowrap">■ 고장</span>';
         }
-        function formatSpecText(it) { return activeMode === 'heater' ? (it.installDate || it.mfgDate || '-') : ([it.capacity, it.voltage, it.refrigerant, it.mfgDate].filter(Boolean).join(' / ') || '-'); }
+        function formatSpecText(it) {
+            if (activeMode === 'heater') return it.installDate || it.mfgDate || '-';
+            return [it.capacity, it.refrigerant, it.voltage, it.mfgDate].filter(Boolean).join(' · ') || '-';
+        }
         function renderBuildingTabs() {
             const groupMap = getGroupedBuildingsMap(), items = getItems();
             document.getElementById('building-group-tabs').innerHTML = ['ALL', ...FIXED_BUILDING_GROUPS].map(g => {
@@ -1053,6 +1103,16 @@
             document.getElementById('stat-normal').textContent = normal;
             document.getElementById('stat-issue').textContent = list.length - normal;
         }
+        function quickChangeStatus(id, nextStatus) {
+            const target = getItems().find(x => x.id === id);
+            if (!target || target.status === nextStatus) return;
+            target.status = nextStatus;
+            if (!target.lastCheck) target.lastCheck = getTodayStr();
+            saveState();
+            updateStats();
+            renderLedger();
+            showToast(`상태가 '${nextStatus}'으로 저장되었습니다.`, 'success');
+        }
         function renderLedger() {
             document.getElementById('ledger-subtitle').textContent = getCurrentLocationLabel();
             const list = getFilteredItems();
@@ -1080,18 +1140,80 @@
                     <td class="py-2.5 px-2 text-right whitespace-nowrap"><button type="button" onclick="openItemModal('${it.id}')" class="px-2 py-1 bg-[#e8eff9] text-[#2155A4] rounded-lg text-[11px] font-semibold">수정</button> <button type="button" onclick="openRemoveModal('${it.id}')" class="px-2 py-1 bg-rose-50 text-rose-700 rounded-lg text-[11px] font-semibold">철거</button></td>
                 </tr>`;
             }).join('');
+
+            // 모바일 카드 뷰: 체크박스 + 원터치 상태 전환 버튼 + 제원/점검일 자동저장
             document.getElementById('item-mobile-list').innerHTML = list.map(it => {
                 const chk = rt().selectedIds.has(it.id);
-                return `<div class="p-4 space-y-2 ${chk ? 'bg-[#eef4fc]' : 'bg-white'}"><div class="flex justify-between gap-2"><div class="font-bold text-sm">${escapeHtml(it.building)} ${escapeHtml(it.room || '')} · ${escapeHtml(it.model || '')}</div><div class="space-x-1 shrink-0"><button onclick="openItemModal('${it.id}')" class="px-2 py-1 bg-[#e8eff9] text-[#2155A4] rounded-lg text-xs font-semibold">수정</button><button onclick="openRemoveModal('${it.id}')" class="px-2 py-1 bg-rose-50 text-rose-700 rounded-lg text-xs font-semibold">철거</button></div></div></div>`;
+                const locPrimary = isAc ? (it.room || '-') : (it.floor || '-');
+                const locSecondary = isAc ? (it.roomName || it.floor || '-') : (it.room || '-');
+                const noteDisplay = isAc ? (it.note || '-') : ([it.note1, it.note2, it.note].filter(Boolean).join(' / ') || '-');
+                const typeLine = isAc && (it.category || it.mode)
+                    ? `<div class="text-[11px] text-slate-500">구분/형식: <strong class="text-slate-700">${escapeHtml([it.category, it.mode].filter(Boolean).join(' · '))}</strong></div>`
+                    : '';
+
+                const quickStatusBtns = ['정상', '점검필요', '고장'].map(stVal => {
+                    const active = (it.status || '정상') === stVal;
+                    const activeStyle = stVal === '정상' ? 'bg-emerald-600 text-white border-emerald-600' :
+                                        stVal === '점검필요' ? 'bg-amber-500 text-white border-amber-500' :
+                                        'bg-rose-600 text-white border-rose-600';
+                    return `<button type="button" onclick="quickChangeStatus('${it.id}', '${stVal}')" class="flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors ${active ? activeStyle : 'bg-white text-slate-600 border-slate-200'}">${stVal}</button>`;
+                }).join('');
+
+                return `
+                    <div class="p-4 space-y-3 ${chk ? 'bg-[#eef4fc]' : 'bg-white'}">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-start gap-2.5 min-w-0">
+                                <input type="checkbox" ${chk ? 'checked' : ''} onchange="toggleSelectItem('${it.id}', this.checked)" class="w-4 h-4 mt-1 rounded border-slate-300 text-[#2155A4] shrink-0">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                        <span class="px-2 py-0.5 rounded-md bg-[#dce8f9] text-[#194280] text-[11px] font-bold">${escapeHtml(it.building)}</span>
+                                        <span class="px-2 py-0.5 rounded-md bg-amber-50 text-[#1d4b8f] border border-amber-200/70 text-[11px] font-bold">${escapeHtml(locPrimary)}</span>
+                                    </div>
+                                    <h3 class="text-sm font-bold text-slate-900">${escapeHtml(locSecondary)}</h3>
+                                    <p class="text-xs text-slate-500 mt-0.5"><span class="font-semibold text-slate-700">${escapeHtml(it.model || '-')}</span> · ${escapeHtml(it.maker || '-')}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="openItemModal('${it.id}')" class="px-2.5 py-1.5 bg-[#e8eff9] text-[#2155A4] rounded-lg text-xs font-semibold">상세수정</button>
+                                <button type="button" onclick="openRemoveModal('${it.id}')" class="px-2.5 py-1.5 bg-rose-50 text-rose-700 rounded-lg text-xs font-semibold">철거</button>
+                            </div>
+                        </div>
+
+                        ${typeLine}
+
+                        <div class="flex items-center gap-1.5 bg-[#f3f7fd] p-1.5 rounded-xl border border-[#d6e4f7]">
+                            ${quickStatusBtns}
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 bg-[#edf3fc] p-2.5 rounded-xl border border-slate-100">
+                            <div>
+                                <span class="block text-[11px] text-slate-400">${activeMode === 'heater' ? '설치일자' : '제원'}</span>
+                                <span class="text-xs font-semibold text-slate-700 break-words">${escapeHtml(formatSpecText(it))}</span>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-slate-400 mb-0.5">최근 점검일 (입력시 자동저장)</label>
+                                <input type="text" value="${escapeHtml(it.lastCheck || '')}" placeholder="예: 26.11.25" onchange="handleInlineCheck('${it.id}', this)" class="w-full px-2 py-1 text-xs font-semibold rounded-md border bg-white border-slate-200 text-slate-800 focus:outline-none focus:border-[#2155A4]">
+                            </div>
+                        </div>
+
+                        ${noteDisplay !== '-' ? `<p class="text-xs text-slate-600 bg-[#f2f6fc] px-3 py-2 rounded-lg border border-blue-100 leading-relaxed">${escapeHtml(noteDisplay)}</p>` : ''}
+                    </div>
+                `;
             }).join('');
         }
         function toggleSelectItem(id, checked) { checked ? rt().selectedIds.add(id) : rt().selectedIds.delete(id); renderLedger(); }
         function toggleSelectAllItems(checked) { getFilteredItems().forEach(x => checked ? rt().selectedIds.add(x.id) : rt().selectedIds.delete(x.id)); renderLedger(); }
-        function handleInlineCheck(id, el) { const t = getItems().find(x => x.id === id); if (!t) return; t.lastCheck = el.value.trim(); saveState(); showToast('점검일이 저장되었습니다.', 'success'); }
+        function handleInlineCheck(id, el) {
+            const t = getItems().find(x => x.id === id); if (!t) return;
+            const p = formatShortDate(el.value);
+            if (!p.valid) { showToast('날짜 형식 확인 (예: 26.11.25)', 'error'); el.value = t.lastCheck || ''; return; }
+            t.lastCheck = p.value; el.value = p.value; saveState(); showToast('점검일이 저장되었습니다.', 'success');
+        }
         function bulkDeleteItems(onlySelected) {
             const ids = onlySelected ? Array.from(rt().selectedIds) : getFilteredItems().map(x => x.id);
             if (!ids.length) return;
             const set = new Set(ids); st()[cfg().listKey] = getItems().filter(x => !set.has(x.id)); rt().selectedIds.clear(); saveState(); renderAll();
+            showToast(`${ids.length}대가 삭제되었습니다.`, 'info');
         }
         function openRemoveModal(id) {
             const item = getItems().find(x => x.id === id); if (!item) return;
@@ -1106,6 +1228,7 @@
             const id = document.getElementById('remove-target-id').value, reason = document.getElementById('remove-reason-input').value.trim();
             const idx = getItems().findIndex(x => x.id === id); if (idx === -1) return;
             const [item] = getItems().splice(idx, 1);
+            rt().selectedIds.delete(id);
             getRemoved().unshift({ ...item, removedDate: getTodayStr(), reason });
             saveState(); closeRemoveModal(); renderAll(); showToast('철거 보관함으로 이동되었습니다.', 'info');
         }
@@ -1113,6 +1236,7 @@
             const idx = getRemoved().findIndex(x => x.id === id); if (idx === -1) return;
             const [item] = getRemoved().splice(idx, 1); delete item.removedDate; delete item.reason;
             getItems().push({ ...item, status: '점검필요' }); saveState(); renderAll();
+            showToast('설치 대장으로 복원되었습니다.', 'success');
         }
         function deleteRemovedItem(id) {
             const idx = getRemoved().findIndex(x => x.id === id); if (idx === -1) return;
@@ -1122,6 +1246,7 @@
             const list = getRemoved();
             document.getElementById('empty-removed').classList.toggle('hidden', list.length > 0);
             document.getElementById('removed-table-body').innerHTML = list.map(r => `<tr><td class="py-3 px-3 font-semibold">${escapeHtml(r.building)}</td><td class="py-3 px-3">${escapeHtml(r.floor || '')} ${escapeHtml(r.room || '')}</td><td class="py-3 px-3">${escapeHtml(r.maker)} · ${escapeHtml(r.model)}</td><td class="py-3 px-3 text-rose-600 font-semibold">${escapeHtml(r.removedDate)}</td><td class="py-3 px-3">${escapeHtml(r.reason || '-')}</td><td class="py-3 px-3 text-right space-x-1"><button onclick="restoreRemovedItem('${r.id}')" class="px-2.5 py-1 bg-[#e8eff9] text-[#2155A4] rounded-lg text-xs font-semibold">복원</button><button onclick="deleteRemovedItem('${r.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded-lg text-xs font-semibold">삭제</button></td></tr>`).join('');
+            document.getElementById('removed-mobile-list').innerHTML = list.map(r => `<div class="p-4 space-y-2 text-xs"><div class="flex items-center justify-between"><span class="font-extrabold text-slate-900">${escapeHtml(r.building)} ${escapeHtml(r.floor || '')} ${escapeHtml(r.room || '')}</span><span class="text-rose-600 font-bold">${escapeHtml(r.removedDate || '')}</span></div><div class="text-slate-600">${escapeHtml(r.maker || '')} · ${escapeHtml(r.model || '')}</div><div class="text-slate-500">사유: ${escapeHtml(r.reason || '-')}</div><div class="flex justify-end gap-1.5 pt-1"><button onclick="restoreRemovedItem('${r.id}')" class="px-2.5 py-1 bg-[#e8eff9] text-[#2155A4] rounded-lg font-semibold">복원</button><button onclick="deleteRemovedItem('${r.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded-lg font-semibold">삭제</button></div></div>`).join('');
         }
         function renderErrorCodes() {
             const brand = document.getElementById('filter-brand').value, q = document.getElementById('search-error').value.trim().toLowerCase();
@@ -1163,6 +1288,9 @@
         }
         function openItemModal(id = null) {
             const isAc = cfg().hasAcType;
+            document.getElementById('item-modal-title').textContent = id ? '기기 상세수정' : '신규설치';
+            document.getElementById('label-floor-or-roomname').textContent = isAc ? '호실명 *' : '층 *';
+            document.getElementById('form-floor').placeholder = isAc ? '예: 회의실' : '예: 2층';
             document.getElementById('aircon-type-fields').classList.toggle('hidden', !isAc); document.getElementById('aircon-type-fields').classList.toggle('grid', isAc);
             document.getElementById('heater-spec-fields').classList.toggle('hidden', isAc); document.getElementById('heater-spec-fields').classList.toggle('grid', !isAc);
             document.getElementById('aircon-spec-fields').classList.toggle('hidden', !isAc); document.getElementById('aircon-spec-fields').classList.toggle('grid', isAc);
@@ -1180,6 +1308,8 @@
                 populateFormDropdowns(it);
 
                 if (isAc) {
+                    if (it.category) document.getElementById('form-category').value = it.category;
+                    if (it.mode) document.getElementById('form-mode').value = it.mode;
                     document.getElementById('form-ac-cap').value = it.capacity || '';
                     document.getElementById('form-ac-mfg').value = it.mfgDate || '';
                     document.getElementById('form-ac-check').value = it.lastCheck || '';
@@ -1189,13 +1319,19 @@
                     document.getElementById('form-h-check').value = it.lastCheck || '';
                     document.getElementById('form-h-note2').value = it.note2 || '';
                 }
-            } else { populateFormDropdowns(null); }
+            } else {
+                populateFormDropdowns(null);
+                if (rt().selectedBuilding !== 'ALL') bSel.value = rt().selectedBuilding;
+            }
             document.getElementById('item-modal').classList.remove('hidden'); document.getElementById('item-modal').classList.add('flex');
         }
         function closeItemModal() { document.getElementById('item-modal').classList.add('hidden'); document.getElementById('item-modal').classList.remove('flex'); }
         function handleItemSubmit(e) {
             e.preventDefault();
             const isAc = cfg().hasAcType, makerSel = document.getElementById('form-maker-select').value;
+            const rawCheck = isAc ? document.getElementById('form-ac-check').value : document.getElementById('form-h-check').value;
+            const chk = formatShortDate(rawCheck);
+            if (!chk.valid) { showToast('점검일 형식을 확인해주세요. (예: 26.11.25)', 'error'); return; }
             const payload = {
                 building: document.getElementById('form-building').value,
                 floor: document.getElementById('form-floor').value.trim(),
@@ -1203,17 +1339,20 @@
                 maker: makerSel === DIRECT_INPUT_VAL ? document.getElementById('form-maker').value.trim() : makerSel,
                 model: document.getElementById('form-model').value.trim(),
                 status: document.getElementById('form-status').value,
+                lastCheck: chk.value,
                 note: document.getElementById('form-note').value.trim()
             };
             if (isAc) {
                 payload.roomName = payload.floor; payload.category = document.getElementById('form-category').value;
                 payload.mode = document.getElementById('form-mode').value; payload.mfgDate = document.getElementById('form-ac-mfg').value.trim();
                 payload.capacity = document.getElementById('form-ac-cap').value.trim(); payload.voltage = document.getElementById('form-ac-volt').value;
-                payload.refrigerant = document.getElementById('form-ac-ref').value; payload.lastCheck = document.getElementById('form-ac-check').value.trim();
+                payload.refrigerant = document.getElementById('form-ac-ref').value;
             } else {
+                const recentChk = formatShortDate(document.getElementById('form-h-recent-check').value);
+                if (!recentChk.valid) { showToast('최근점검일 형식을 확인해주세요.', 'error'); return; }
                 payload.installDate = document.getElementById('form-h-install').value.trim();
-                payload.recentCheck = document.getElementById('form-h-recent-check').value.trim();
-                payload.lastCheck = document.getElementById('form-h-check').value.trim();
+                payload.mfgDate = payload.installDate;
+                payload.recentCheck = recentChk.value;
                 payload.note1 = payload.note; payload.note2 = document.getElementById('form-h-note2').value.trim();
             }
             const editId = document.getElementById('edit-item-id').value;
@@ -1339,7 +1478,7 @@
             const rows = wasteItems.filter(x => x.categoryGroup === g && (tf === 'ALL' || x.deviceType === tf) && (!q || JSON.stringify(x).toLowerCase().includes(q)));
             document.getElementById('empty-' + g).classList.toggle('hidden', rows.length > 0);
             document.getElementById('tbody-' + g).innerHTML = rows.map(it => `<tr class="hover:bg-[#f4f8fe]"><td class="py-2.5 px-3 font-bold">${escapeHtml(it.location)}</td><td class="py-2.5 px-3">${escapeHtml(it.assetNo || '-')}</td><td class="py-2.5 px-3 font-semibold text-[#2155A4]">${escapeHtml(it.model)}</td><td class="py-2.5 px-3">${escapeHtml(it.maker)}</td><td class="py-2.5 px-3 font-bold">${Number(it.qty) || 1}</td><td class="py-2.5 px-3">${escapeHtml(it.mfgDate || '-')}</td><td class="py-2.5 px-3">${escapeHtml(it.removeDate || '-')}</td><td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-[#dce8f9] text-[#194280] font-semibold">${escapeHtml(it.deviceType)}</span></td><td class="py-2.5 px-3 text-right space-x-1"><button onclick="openWasteDetailModal('${it.id}')" class="px-2 py-1 rounded bg-[#eef4fc] text-[#2155A4] font-bold">보기</button><button onclick="openWasteModal('${it.id}')" class="px-2 py-1 rounded bg-slate-100 font-semibold">수정</button><button onclick="deleteWasteItem('${it.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-semibold">폐기</button></td></tr>`).join('');
-            document.getElementById('mobile-' + g).innerHTML = rows.map(it => `<div class="p-3.5 text-xs space-y-1.5"><div class="flex justify-between font-bold"><span>${escapeHtml(it.location)} · ${escapeHtml(it.model)}</span><span class="px-2 py-0.5 rounded bg-[#dce8f9] text-[#194280]">${escapeHtml(it.deviceType)}</span></div><div class="flex justify-end gap-1.5"><button onclick="openWasteDetailModal('${it.id}')" class="px-2 py-1 rounded bg-[#eef4fc] text-[#2155A4] font-bold">보기</button><button onclick="openWasteModal('${it.id}')" class="px-2 py-1 rounded bg-slate-100">수정</button><button onclick="deleteWasteItem('${it.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700">폐기</button></div></div>`).join('');
+            document.getElementById('mobile-' + g).innerHTML = rows.map(it => `<div class="p-3.5 text-xs space-y-1.5"><div class="flex justify-between font-bold"><span>${escapeHtml(it.location)} · ${escapeHtml(it.model)}</span><span class="px-2 py-0.5 rounded bg-[#dce8f9] text-[#194280]">${escapeHtml(it.deviceType)}</span></div><div class="text-slate-500">제조사: ${escapeHtml(it.maker || '-')} · 수량: ${Number(it.qty) || 1} · 철거일: ${escapeHtml(it.removeDate || '-')}</div><div class="flex justify-end gap-1.5"><button onclick="openWasteDetailModal('${it.id}')" class="px-2 py-1 rounded bg-[#eef4fc] text-[#2155A4] font-bold">보기</button><button onclick="openWasteModal('${it.id}')" class="px-2 py-1 rounded bg-slate-100">수정</button><button onclick="deleteWasteItem('${it.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700">폐기</button></div></div>`).join('');
         }
         function handlePhotoSelected(e) {
             const file = e.target.files?.[0]; if (!file) return;
@@ -1467,7 +1606,8 @@
 
         function showToast(msg, type = 'info') {
             const el = document.createElement('div');
-            el.className = `${type === 'error' ? 'bg-rose-600' : 'bg-[#2155A4]'} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold`;
+            const cls = type === 'error' ? 'bg-rose-600' : 'bg-[#2155A4]';
+            el.className = `${cls} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold`;
             el.textContent = msg; document.getElementById('toast-container').appendChild(el);
             setTimeout(() => el.remove(), 2500);
         }
