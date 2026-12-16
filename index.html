@@ -819,7 +819,7 @@
             const targetCfg = DEVICE_CONFIGS[targetMode];
             if (isBackground && (isSavingToCloud || pendingCloudSave || isSyncingFromCloud || isUserEditingNow())) return;
             isSyncingFromCloud = true;
-            if (targetMode === activeMode && !isBackground) setSyncStatus('syncing', `${targetCfg.label} D1 불러오는 중...`);
+            if (targetMode === activeMode && !isBackground) setSyncStatus('syncing', `${targetCfg.label} 동기화 중...`);
 
             try {
                 const res = await apiGet({ action: 'loadState', mode: targetMode });
@@ -1572,7 +1572,7 @@
             setSyncStatus('syncing', 'D1 삭제 중...');
             try {
                 await apiPost({ action: 'deleteWaste', id });
-                setSyncStatus('ok', `Cloudflare D1 폐기물 동기화 (${wasteItems.length}건)`);
+                setSyncStatus('ok', `폐기물 동기화 (${wasteItems.length}건)`);
             } catch (err) {
                 setSyncStatus('error', '폐기물 삭제 실패');
             }
