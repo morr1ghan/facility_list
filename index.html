@@ -45,7 +45,7 @@
                         >
                     </div>
                     <div class="min-w-0">
-                        <h1 id="app-title" class="text-sm sm:text-lg font-extrabold text-white tracking-tight truncate">가스온풍기 시설,자산관리대장</h1>
+                        <h1 id="app-title" class="text-sm sm:text-lg font-extrabold text-white tracking-tight truncate">가스온풍기 관리대장</h1>
                         <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
                             <span id="gas-sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-white text-[10px] sm:text-[11px] font-semibold">
                                 <span id="gas-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
@@ -170,7 +170,7 @@
                                 <span id="gas-main-collapse-text">현황 접기</span>
                             </button>
                         </div>
-                        <p class="text-xs text-slate-500 mt-0.5">설치기기 대장과 별개로 동계절 메인 가스밸브 개폐 상태·일자만 단독 관리합니다</p>
+                        <p class="text-xs text-slate-500 mt-0.5">동계절 메인 가스밸브 개폐 상태·일자 단독 관리</p>
                     </div>
                 </div>
 
@@ -677,7 +677,7 @@
                 }
             },
             aircon: {
-                key: 'aircon', label: '에어컨', title: '에어컨 시설,자산관리대장',
+                key: 'aircon', label: '에어컨', title: '에어컨 관리대장',
                 storageKey: 'aircon_ledger_v2_gsheet', listKey: 'aircons', removedKey: 'removedAircons', hasAcType: true,
                 defaultMakers: ['삼성', 'LG', '캐리어', '위니아'],
                 guideText: '열 순서: 건물명, 호실, 호실명, 구분, 형식, 제조사, 모델명, 제조년월, 정격능력, 전압, 냉매, 상태, 점검일, 비고 및 특이사항',
@@ -837,7 +837,7 @@
                             tabRuntime[targetMode].selectedIds.clear();
                             renderAll();
                         }
-                        setSyncStatus('ok', `Cloudflare D1 동기화 (${nextNormalized[targetCfg.listKey].length}대)`);
+                        setSyncStatus('ok', `동기화 완료 (${nextNormalized[targetCfg.listKey].length}대)`);
                     }
                     if (showNotify && targetMode === activeMode) showToast(`${targetCfg.label} 데이터를 불러왔습니다.`, 'success');
                 } else if (res && res.ok && !res.state) {
@@ -896,7 +896,7 @@
             document.getElementById('waste-main-wrap').classList.toggle('hidden', !isWaste);
 
             if (isWaste) {
-                document.getElementById('app-title').textContent = '폐기물 시설,자산관리대장';
+                document.getElementById('app-title').textContent = '폐기물 관리대장';
                 renderWasteAll();
                 await syncWasteFromSheet(false);
             } else {
@@ -1430,7 +1430,7 @@
         let wasteItems = [], wasteCollapsed = { pipe: false, hvac: false }, wasteDraftPhoto = '', wastePhotoRemoved = false;
 
         async function syncWasteFromSheet(notify = false) {
-            setSyncStatus('syncing', '폐기물 D1 동기화 중...');
+            setSyncStatus('syncing', '동기화 중...');
             try {
                 const res = await apiGet({ action: 'loadState', mode: 'waste' });
                 if (res && res.ok) {
@@ -1439,7 +1439,7 @@
                     setSyncStatus('ok', `Cloudflare D1 폐기물 동기화 (${wasteItems.length}건)`);
                     if (notify) showToast('폐기물 목록을 불러왔습니다.', 'success');
                 }
-            } catch (e) { setSyncStatus('error', '폐기물 D1 동기화 실패'); }
+            } catch (e) { setSyncStatus('error', '동기화 실패'); }
         }
         function toggleWasteCollapse(g) {
             wasteCollapsed[g] = !wasteCollapsed[g];
