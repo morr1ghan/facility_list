@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="시설대장">
     <link rel="manifest" href="./manifest.json">
-    <title>시설 및 폐기물 관리대장</title>
+    <title>시설·자산관리대장 (가스온풍기 · 에어컨 · 폐기물)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -31,253 +31,535 @@
 </head>
 <body class="bg-[#e9f0fa] text-[#16325c] antialiased min-h-screen flex flex-col">
 
-    <!-- 상단 헤더 -->
+    <!-- 상단 헤더 (원본 디자인 및 버튼 위치 그대로 유지) -->
     <header class="bg-[#2155A4] border-b border-[#194280] sticky top-0 z-30 shadow-sm">
         <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-0 sm:min-h-16 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-white/15 text-white flex items-center justify-center shrink-0">
-                        <i data-lucide="building-2" class="w-5 h-5"></i>
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-transparent flex items-center justify-center p-0.5 shrink-0 overflow-hidden">
+                        <img
+                            src="https://lh3.googleusercontent.com/d/1MaUu_CIvUrjX5jLZ7z_KxOKMtVFLjnHF"
+                            alt="중앙대학교 시그니처"
+                            class="w-full h-full object-contain"
+                            onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='https://drive.google.com/uc?export=view&id=1MaUu_CIvUrjX5jLZ7z_KxOKMtVFLjnHF';}else{this.style.display='none';this.parentElement.innerHTML='<span class=\'text-white font-black text-xs\'>CAU</span>';}"
+                        >
                     </div>
                     <div class="min-w-0">
-                        <h1 class="text-sm sm:text-lg font-extrabold text-white tracking-tight truncate">시설 및 폐기물 관리대장</h1>
-                        <p id="sync-status-text" class="text-[11px] text-white/80 truncate">시트 API 연결 준비 완료</p>
+                        <h1 id="app-title" class="text-sm sm:text-lg font-extrabold text-white tracking-tight truncate">가스온풍기 시설,자산관리대장</h1>
+                        <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <span id="gas-sync-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 text-white text-[10px] sm:text-[11px] font-semibold">
+                                <span id="gas-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
+                                <span id="gas-sync-text">구글 시트 연결 중...</span>
+                            </span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- 대메뉴 전환 -->
+                <!-- 가스온풍기 / 에어컨 / 폐기물 탭 -->
                 <div class="inline-flex rounded-xl bg-[#163d7a] p-1 border border-white/15 shrink-0">
-                    <button type="button" id="main-tab-heaters" onclick="switchMainModule('heaters')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors text-white/85 hover:text-white">가스온풍기</button>
-                    <button type="button" id="main-tab-acs" onclick="switchMainModule('acs')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors text-white/85 hover:text-white">에어컨</button>
-                    <button type="button" id="main-tab-waste" onclick="switchMainModule('waste')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors bg-white text-[#2155A4]">폐기물</button>
+                    <button type="button" id="tab-heater" onclick="switchDeviceTab('heater')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors bg-white text-[#2155A4]">
+                        가스온풍기
+                    </button>
+                    <button type="button" id="tab-aircon" onclick="switchDeviceTab('aircon')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors text-white/85 hover:text-white">
+                        에어컨
+                    </button>
+                    <button type="button" id="tab-waste" onclick="switchDeviceTab('waste')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors text-white/85 hover:text-white">
+                        폐기물
+                    </button>
                 </div>
             </div>
 
-            <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
-                <button type="button" onclick="syncFromSheet()" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center gap-1.5 transition-colors shrink-0">
+            <!-- 상단 액션 버튼 (가스온풍기/에어컨 모드) -->
+            <div id="header-actions-equipment" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
+                <button id="btn-sync-now" onclick="syncFromGoogleSheet(true)" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center gap-1.5 transition-colors shrink-0">
                     <i data-lucide="refresh-cw" class="w-3.5 h-3.5 shrink-0"></i>
-                    <span>시트 동기화</span>
+                    <span>새로고침</span>
                 </button>
-                <button type="button" onclick="openWasteModal()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-[#eef4fc] text-[#2155A4] flex items-center gap-1.5 shadow-xs transition-colors shrink-0">
+                <button onclick="openBuildingModal()" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center gap-1.5 transition-colors shrink-0">
+                    <i data-lucide="building-2" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span>건물관리</span>
+                </button>
+                <button onclick="openItemModal()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-[#eef4fc] text-[#2155A4] flex items-center gap-1.5 shadow-xs transition-colors shrink-0">
+                    <i data-lucide="plus" class="w-4 h-4 shrink-0"></i>
+                    <span id="btn-add-label">신규설치</span>
+                </button>
+                <button id="btn-toggle-removed" onclick="toggleRemovedView()" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center gap-1.5 transition-colors shrink-0">
+                    <i data-lucide="archive" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span>철거보관함</span>
+                    <span id="removed-count" class="px-1.5 py-0.2 rounded-md bg-white text-[#2155A4] text-[11px] font-extrabold">0</span>
+                </button>
+                <button onclick="openExcelImportModal()" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1.5 transition-colors shrink-0">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span>엑셀가져오기</span>
+                </button>
+                <button onclick="openExportModal()" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center gap-1.5 transition-colors shrink-0">
+                    <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span>양식 내보내기</span>
+                </button>
+            </div>
+
+            <!-- 상단 액션 버튼 (폐기물 모드) -->
+            <div id="header-actions-waste" class="hidden items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
+                <button onclick="syncWasteFromSheet(true)" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center gap-1.5 transition-colors shrink-0">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span>새로고침</span>
+                </button>
+                <button onclick="openWasteModal()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-[#eef4fc] text-[#2155A4] flex items-center gap-1.5 shadow-xs transition-colors shrink-0">
                     <i data-lucide="plus" class="w-4 h-4 shrink-0"></i>
                     <span>폐기품 등록</span>
                 </button>
-                <button type="button" onclick="openExportModal()" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center gap-1.5 transition-colors shrink-0">
+                <button onclick="openWasteExportModal()" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/25 flex items-center gap-1.5 transition-colors shrink-0">
                     <i data-lucide="download" class="w-3.5 h-3.5 shrink-0"></i>
-                    <span>내보내기</span>
+                    <span>폐기물 내보내기</span>
                 </button>
             </div>
         </div>
     </header>
 
-    <datalist id="model-autocomplete-list"></datalist>
+    <!-- [기존 원안] 가스온풍기 / 에어컨 메인 영역 -->
+    <main id="equipment-main-wrap" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+        <!-- 1. 건물 그룹(600/700/800/900관/기타) + 세부 건물 2단 선택 및 요약 카드 -->
+        <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+            <div class="space-y-2">
+                <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                    <div id="building-group-tabs" class="flex items-center gap-1.5 sm:gap-2"></div>
+                </div>
+                <div id="building-sub-tabs-wrap" class="hidden bg-[#f3f7fd] border border-[#d6e4f7] rounded-xl p-2">
+                    <div id="building-sub-tabs" class="flex flex-wrap items-center gap-1.5"></div>
+                </div>
+            </div>
 
-    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+            <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                <div class="bg-[#dce8f9] rounded-xl p-2.5 sm:p-3.5 border border-[#b8cfef] flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] sm:text-xs font-medium text-slate-500 block">총 보유</span>
+                        <span class="text-lg sm:text-2xl font-extrabold text-[#2155A4] mt-0.5 inline-block"><span id="stat-total">0</span><span class="text-[11px] sm:text-xs font-normal text-slate-500 ml-0.5">대</span></span>
+                    </div>
+                    <div class="hidden sm:flex w-9 h-9 rounded-lg bg-white border border-slate-200/60 text-slate-600 items-center justify-center"><i data-lucide="layers" class="w-4 h-4"></i></div>
+                </div>
+                <div class="bg-emerald-50/60 rounded-xl p-2.5 sm:p-3.5 border border-emerald-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] sm:text-xs font-medium text-emerald-700 block">정상 가동</span>
+                        <span class="text-lg sm:text-2xl font-bold text-emerald-700 mt-0.5 inline-block"><span id="stat-normal">0</span><span class="text-[11px] sm:text-xs font-normal text-emerald-600 ml-0.5">대</span></span>
+                    </div>
+                    <div class="hidden sm:flex w-9 h-9 rounded-lg bg-white text-emerald-600 items-center justify-center shadow-2xs"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
+                </div>
+                <div class="bg-rose-50/60 rounded-xl p-2.5 sm:p-3.5 border border-rose-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-[11px] sm:text-xs font-medium text-rose-700 block">점검/고장</span>
+                        <span class="text-lg sm:text-2xl font-bold text-rose-700 mt-0.5 inline-block"><span id="stat-issue">0</span><span class="text-[11px] sm:text-xs font-normal text-rose-600 ml-0.5">대</span></span>
+                    </div>
+                    <div class="hidden sm:flex w-9 h-9 rounded-lg bg-white text-rose-600 items-center justify-center shadow-2xs"><i data-lucide="alert-triangle" class="w-4 h-4"></i></div>
+                </div>
+            </div>
+        </section>
 
-        <!-- [원안 유지] 가스온풍기 / 에어컨 대장 모듈 -->
-        <div id="module-sheet-view" class="hidden space-y-4 sm:space-y-6">
-            <!-- 요약 카드 -->
-            <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs p-3.5 sm:p-5">
-                <div class="grid grid-cols-3 gap-2 sm:gap-3">
-                    <div class="bg-[#dce8f9] rounded-xl p-2.5 sm:p-3.5 border border-[#b8cfef]">
-                        <span id="sheet-stat-label-1" class="text-[11px] sm:text-xs font-medium text-slate-600 block">전체 대수</span>
-                        <span id="sheet-stat-1" class="text-lg sm:text-2xl font-extrabold text-[#2155A4] mt-0.5 inline-block">0</span>
+        <!-- 건물별 가스주관 개방 / 폐쇄 현황 -->
+        <section id="gas-main-section" class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
+            <div class="p-3.5 sm:px-6 border-b border-[#d5e3f7] bg-[#eef4fc] flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex items-start gap-2.5">
+                    <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white border border-[#c8daf3] text-[#2155A4] flex items-center justify-center shrink-0 mt-0.5">
+                        <i data-lucide="gauge" class="w-4 h-4"></i>
                     </div>
-                    <div class="bg-emerald-50/70 rounded-xl p-2.5 sm:p-3.5 border border-emerald-100">
-                        <span id="sheet-stat-label-2" class="text-[11px] sm:text-xs font-medium text-emerald-700 block">정상 가동</span>
-                        <span id="sheet-stat-2" class="text-lg sm:text-2xl font-bold text-emerald-700 mt-0.5 inline-block">0</span>
-                    </div>
-                    <div class="bg-[#f3f7fd] rounded-xl p-2.5 sm:p-3.5 border border-[#d6e4f7]">
-                        <span id="sheet-stat-label-3" class="text-[11px] sm:text-xs font-medium text-slate-600 block">점검/기타</span>
-                        <span id="sheet-stat-3" class="text-lg sm:text-2xl font-extrabold text-[#16325c] mt-0.5 inline-block">0</span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h2 class="text-sm sm:text-base font-extrabold text-[#16325c]">건물별 가스주관 개방 / 폐쇄 현황</h2>
+                            <span class="px-2 py-0.5 rounded-md bg-[#dce8f9] text-[#2155A4] text-[11px] font-bold border border-[#b9d0ef]">독립 관리</span>
+                            <button type="button" id="btn-toggle-gas-main" onclick="toggleGasMainCollapse()" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1 transition-colors">
+                                <i id="gas-main-collapse-icon" data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                                <span id="gas-main-collapse-text">현황 접기</span>
+                            </button>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">설치기기 대장과 별개로 동계절 메인 가스밸브 개폐 상태·일자만 단독 관리합니다</p>
                     </div>
                 </div>
-            </section>
 
-            <!-- 접이식 설비 목록 섹션 -->
-            <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
-                <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h2 id="sheet-view-title" class="text-sm sm:text-base font-extrabold text-[#16325c]">가스온풍기 대장</h2>
-                        <span id="sheet-count-badge" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0건</span>
-                        <button type="button" onclick="toggleAccordion('equipment')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
-                            <i id="icon-acc-equipment" data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
-                            <span id="text-acc-equipment">접기</span>
-                        </button>
-                    </div>
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <input type="text" id="sheet-model-input" list="model-autocomplete-list" oninput="renderSheetModule()" placeholder="모델명 자동완성..." class="bg-white border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-1.5 w-40">
-                        <input type="text" id="sheet-search-input" oninput="renderSheetModule()" placeholder="건물, 호실, 제조사 검색..." class="bg-white border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-1.5 w-44 sm:w-52">
-                    </div>
-                </div>
-                <div id="acc-body-equipment">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead id="sheet-thead" class="bg-[#dce8f9] border-b border-[#b9d0ef] text-xs font-bold text-[#194280] whitespace-nowrap"></thead>
-                            <tbody id="sheet-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
-                        </table>
-                    </div>
-                    <div id="sheet-empty" class="hidden p-8 text-center text-xs text-slate-500">표시할 데이터가 없습니다.</div>
-                </div>
-            </section>
-
-            <!-- 접이식 건물별 가스주관 개방폐쇄현황 -->
-            <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
-                <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <h2 class="text-sm sm:text-base font-extrabold text-[#16325c]">건물별 가스주관 개방폐쇄현황</h2>
-                        <span id="valve-count-badge" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0개동</span>
-                    </div>
-                    <button type="button" onclick="toggleAccordion('valves')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
-                        <i id="icon-acc-valves" data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-                        <span id="text-acc-valves">펼치기</span>
+                <form id="gas-main-add-form" onsubmit="addGasMainRow(event)" class="flex items-center gap-1.5 w-full md:w-auto">
+                    <input type="text" id="new-gas-main-building" required placeholder="가스주관 관리 건물명 (예: 체육관)" class="flex-1 md:w-56 bg-white border border-[#c7d8f0] text-slate-800 placeholder:text-slate-400 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-[#2155A4]">
+                    <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#2155A4] hover:bg-[#194280] text-white inline-flex items-center justify-center gap-1 shrink-0 transition-colors">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>주관 추가</span>
                     </button>
-                </div>
-                <div id="acc-body-valves" class="hidden p-4">
-                    <div id="valve-status-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
-                </div>
-            </section>
+                </form>
+            </div>
 
-            <!-- 접이식 철거이력 보관함 -->
-            <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
-                <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <h2 class="text-sm sm:text-base font-extrabold text-[#16325c]">철거이력 보관함</h2>
-                        <span id="removal-count-badge" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0건</span>
-                    </div>
-                    <button type="button" onclick="toggleAccordion('removals')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
-                        <i id="icon-acc-removals" data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
-                        <span id="text-acc-removals">펼치기</span>
-                    </button>
+            <div id="gas-main-collapsible-body">
+                <div class="hidden md:block">
+                    <table class="w-full table-fixed text-left border-collapse">
+                        <colgroup><col class="w-[14%]"><col class="w-[15%]"><col class="w-[14%]"><col class="w-[14%]"><col class="w-[36%]"><col class="w-[7%]"></colgroup>
+                        <thead>
+                            <tr class="bg-[#f4f8fe] border-b border-[#dce8f9] text-xs font-bold text-[#194280]">
+                                <th class="py-3 px-4 sm:px-6">건물/구역명</th>
+                                <th class="py-3 px-3">상태 (개방 / 폐쇄)</th>
+                                <th class="py-3 px-3">개방일자</th>
+                                <th class="py-3 px-3">폐쇄일자</th>
+                                <th class="py-3 px-3">비고란</th>
+                                <th class="py-3 px-4 sm:px-6 text-right">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="gas-main-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+                    </table>
                 </div>
-                <div id="acc-body-removals" class="hidden p-4">
-                    <div id="removal-history-list" class="divide-y divide-slate-100 text-xs"></div>
-                </div>
-            </section>
-        </div>
+                <div id="gas-main-mobile-list" class="md:hidden divide-y divide-slate-100"></div>
+                <div id="empty-gas-main" class="hidden p-8 text-center text-xs text-slate-500">등록된 가스주관 항목이 없습니다. 상단 입력란에서 건물명을 입력해 추가하세요.</div>
+            </div>
 
-        <!-- [폐기물 관리대장 모듈] -->
-        <div id="module-waste-view" class="space-y-4 sm:space-y-6">
-            <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs p-3.5 sm:p-5 space-y-3">
-                <div class="grid grid-cols-3 gap-2 sm:gap-3">
-                    <div class="bg-[#dce8f9] rounded-xl p-2.5 sm:p-3.5 border border-[#b8cfef]">
-                        <span class="text-[11px] sm:text-xs font-medium text-slate-600 block">가스/위생배관</span>
-                        <span class="text-lg sm:text-2xl font-extrabold text-[#2155A4] mt-0.5 inline-block"><span id="stat-pipe">0</span><span class="text-[11px] sm:text-xs font-normal text-slate-600 ml-0.5">건</span></span>
-                    </div>
-                    <div class="bg-emerald-50/70 rounded-xl p-2.5 sm:p-3.5 border border-emerald-100">
-                        <span class="text-[11px] sm:text-xs font-medium text-emerald-700 block">냉난방기</span>
-                        <span class="text-lg sm:text-2xl font-bold text-emerald-700 mt-0.5 inline-block"><span id="stat-hvac">0</span><span class="text-[11px] sm:text-xs font-normal text-emerald-600 ml-0.5">건</span></span>
-                    </div>
-                    <div class="bg-[#f3f7fd] rounded-xl p-2.5 sm:p-3.5 border border-[#d6e4f7]">
-                        <span class="text-[11px] sm:text-xs font-medium text-slate-600 block">총 수량 합계</span>
-                        <span class="text-lg sm:text-2xl font-extrabold text-[#16325c] mt-0.5 inline-block"><span id="stat-qty">0</span><span class="text-[11px] sm:text-xs font-normal text-slate-500 ml-0.5">개</span></span>
-                    </div>
-                </div>
-                <div class="flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-slate-100 text-xs">
-                    <span class="text-slate-500">일정 물량 누적 시 일괄 폐기로 한 번에 비워 용량을 가볍게 유지할 수 있습니다.</span>
-                    <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="bulkDisposeWaste('pipe')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">배관 일괄폐기</button>
-                        <button type="button" onclick="bulkDisposeWaste('hvac')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">냉난방기 일괄폐기</button>
-                        <button type="button" onclick="bulkDisposeWaste('ALL')" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">전체 일괄폐기</button>
-                    </div>
-                </div>
-            </section>
+            <div id="gas-main-collapsed-banner" class="hidden px-4 sm:px-6 py-3 bg-[#f4f8fe] text-xs text-slate-600 flex items-center justify-between gap-2">
+                <span>건물별 가스주관 개방/폐쇄 현황이 접혀 있습니다. (현재 필터 기준 <strong id="gas-main-collapsed-count" class="text-[#2155A4]">0</strong>개)</span>
+                <button type="button" onclick="toggleGasMainCollapse()" class="text-[#2155A4] font-bold hover:underline shrink-0">펼쳐서 보기</button>
+            </div>
+        </section>
 
-            <!-- 대장 1: 가스/위생배관 폐기품 -->
-            <section id="section-pipe" class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
-                <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <!-- 2. 설치 기기 대장 -->
+        <section id="active-ledger-section" class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
+            <div class="p-3.5 sm:px-6 border-b border-slate-100 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <h2 class="text-sm sm:text-base font-extrabold text-[#16325c]">가스/위생배관 폐기품 대장</h2>
-                        <span id="badge-pipe-count" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0건</span>
-                        <button type="button" onclick="toggleSectionCollapse('pipe')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
-                            <i id="icon-collapse-pipe" data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
-                            <span id="text-collapse-pipe">대장 접기</span>
+                        <h2 class="text-sm sm:text-base font-bold text-slate-900">설치 기기 대장</h2>
+                        <span id="ledger-subtitle" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">전체 건물</span>
+                        <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">건물명·호실 오름차순</span>
+                        <button type="button" id="btn-toggle-ledger" onclick="toggleLedgerCollapse()" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#e9f0fa] hover:bg-[#d5e3f7] text-[#2155A4] border border-[#bfd2ee] inline-flex items-center gap-1 transition-colors">
+                            <i id="ledger-collapse-icon" data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                            <span id="ledger-collapse-text">대장 접기</span>
                         </button>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <select id="filter-type-pipe" onchange="renderSection('pipe')" class="bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-2.5 py-1.5">
-                            <option value="ALL">기기종류: 전체</option>
-                        </select>
-                        <input type="text" id="search-pipe" oninput="renderSection('pipe')" placeholder="위치, 모델명, 제조사 검색..." class="bg-white border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-1.5 w-44 sm:w-52">
-                    </div>
+                    <div id="ledger-filters" class="flex flex-wrap items-center gap-2"></div>
                 </div>
-                <div id="body-pipe">
-                    <div class="hidden md:block overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-[#dce8f9] border-b border-[#b9d0ef] text-xs font-bold text-[#194280] whitespace-nowrap">
-                                    <th class="py-2.5 px-3">위치</th>
-                                    <th class="py-2.5 px-3">자산번호</th>
-                                    <th class="py-2.5 px-3">모델명</th>
-                                    <th class="py-2.5 px-3">제조사</th>
-                                    <th class="py-2.5 px-3">수량</th>
-                                    <th class="py-2.5 px-3">제조년월</th>
-                                    <th class="py-2.5 px-3">철거일</th>
-                                    <th class="py-2.5 px-3">기기종류</th>
-                                    <th class="py-2.5 px-3 text-right">관리</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tbody-pipe" class="divide-y divide-slate-100 text-xs"></tbody>
-                        </table>
-                    </div>
-                    <div id="mobile-pipe" class="md:hidden divide-y divide-slate-100"></div>
-                    <div id="empty-pipe" class="hidden p-8 text-center text-xs text-slate-500">등록된 가스/위생배관 폐기품이 없습니다.</div>
-                </div>
-                <div id="collapsed-pipe" class="hidden px-4 sm:px-6 py-3 bg-[#f4f8fe] text-xs text-slate-600 flex items-center justify-between">
-                    <span>가스/위생배관 폐기품 대장이 접혀 있습니다.</span>
-                    <button type="button" onclick="toggleSectionCollapse('pipe')" class="text-[#2155A4] font-bold hover:underline">펼쳐서 보기</button>
-                </div>
-            </section>
 
-            <!-- 대장 2: 냉난방기 폐기품 -->
-            <section id="section-hvac" class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
-                <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h2 class="text-sm sm:text-base font-extrabold text-[#16325c]">냉난방기 폐기품 대장</h2>
-                        <span id="badge-hvac-count" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0건</span>
-                        <button type="button" onclick="toggleSectionCollapse('hvac')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
-                            <i id="icon-collapse-hvac" data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
-                            <span id="text-collapse-hvac">대장 접기</span>
-                        </button>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <select id="filter-type-hvac" onchange="renderSection('hvac')" class="bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-2.5 py-1.5">
-                            <option value="ALL">기기종류: 전체</option>
-                        </select>
-                        <input type="text" id="search-hvac" oninput="renderSection('hvac')" placeholder="위치, 모델명, 제조사 검색..." class="bg-white border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-1.5 w-44 sm:w-52">
+                <div id="ledger-collapsible-body">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-[#f3f7fd] px-3 py-2 rounded-xl border border-[#d6e4f7]">
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700">
+                            <input type="checkbox" id="select-all-items" onchange="toggleSelectAllItems(this.checked)" class="w-4 h-4 rounded border-slate-300 text-[#2155A4]">
+                            <span>현재 목록 전체 선택 (<span id="selected-item-count" class="text-[#2155A4] font-extrabold">0</span>대 선택됨)</span>
+                        </label>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button type="button" id="btn-bulk-delete-selected" onclick="bulkDeleteItems(true)" disabled class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:pointer-events-none text-white flex items-center gap-1">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>선택 일괄 삭제</span>
+                            </button>
+                            <button type="button" onclick="bulkDeleteItems(false)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1">
+                                <i data-lucide="layers" class="w-3.5 h-3.5"></i><span>현재 목록 전체 삭제</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
-                <div id="body-hvac">
-                    <div class="hidden md:block overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-[#dce8f9] border-b border-[#b9d0ef] text-xs font-bold text-[#194280] whitespace-nowrap">
-                                    <th class="py-2.5 px-3">위치</th>
-                                    <th class="py-2.5 px-3">자산번호</th>
-                                    <th class="py-2.5 px-3">모델명</th>
-                                    <th class="py-2.5 px-3">제조사</th>
-                                    <th class="py-2.5 px-3">수량</th>
-                                    <th class="py-2.5 px-3">제조년월</th>
-                                    <th class="py-2.5 px-3">철거일</th>
-                                    <th class="py-2.5 px-3">기기종류</th>
-                                    <th class="py-2.5 px-3 text-right">관리</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tbody-hvac" class="divide-y divide-slate-100 text-xs"></tbody>
-                        </table>
-                    </div>
-                    <div id="mobile-hvac" class="md:hidden divide-y divide-slate-100"></div>
-                    <div id="empty-hvac" class="hidden p-8 text-center text-xs text-slate-500">등록된 냉난방기 폐기품이 없습니다.</div>
+            </div>
+
+            <div id="ledger-collapsible-list">
+                <div class="hidden md:block">
+                    <table class="w-full table-fixed text-left border-collapse">
+                        <colgroup id="ledger-colgroup"></colgroup>
+                        <thead><tr id="ledger-thead-row" class="bg-[#dce8f9] border-b border-[#b9d0ef] text-xs font-bold text-[#194280]"></tr></thead>
+                        <tbody id="item-table-body" class="divide-y divide-slate-100 text-xs"></tbody>
+                    </table>
                 </div>
-                <div id="collapsed-hvac" class="hidden px-4 sm:px-6 py-3 bg-[#f4f8fe] text-xs text-slate-600 flex items-center justify-between">
-                    <span>냉난방기 폐기품 대장이 접혀 있습니다.</span>
-                    <button type="button" onclick="toggleSectionCollapse('hvac')" class="text-[#2155A4] font-bold hover:underline">펼쳐서 보기</button>
+                <div id="item-mobile-list" class="md:hidden divide-y divide-slate-100"></div>
+                <div id="empty-ledger" class="hidden p-10 text-center">
+                    <p class="text-sm font-semibold text-slate-600">등록된 기기 내역이 없습니다.</p>
                 </div>
-            </section>
-        </div>
+            </div>
+
+            <div id="ledger-collapsed-banner" class="hidden px-4 sm:px-6 py-3.5 bg-[#f4f8fe] text-xs text-slate-600 flex items-center justify-between gap-2">
+                <span>설치 기기 대장이 접혀 있습니다. (현재 필터 기준 <strong id="collapsed-count" class="text-[#2155A4]">0</strong>대)</span>
+                <button type="button" onclick="toggleLedgerCollapse()" class="text-[#2155A4] font-bold hover:underline shrink-0">펼쳐서 보기</button>
+            </div>
+        </section>
+
+        <!-- 철거 이력 보관함 -->
+        <section id="removed-ledger-section" class="hidden bg-white rounded-2xl border border-slate-300 shadow-2xs overflow-hidden">
+            <div class="p-4 sm:px-6 bg-[#2155A4] text-white flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="archive" class="w-4 h-4 text-[#8eb2e6]"></i>
+                    <h2 class="text-sm sm:text-base font-bold">철거 이력 보관함</h2>
+                </div>
+                <button onclick="toggleRemovedView()" class="text-xs font-semibold bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg shrink-0">대장으로 돌아가기</button>
+            </div>
+
+            <div class="hidden md:block">
+                <table class="w-full table-fixed text-left border-collapse">
+                    <colgroup><col class="w-[12%]"><col class="w-[14%]"><col class="w-[22%]"><col class="w-[13%]"><col class="w-[23%]"><col class="w-[16%]"></colgroup>
+                    <thead>
+                        <tr class="bg-[#dce8f9] border-b border-[#b9d0ef] text-xs font-bold text-[#194280]">
+                            <th class="py-3 px-3">기존 건물</th><th class="py-3 px-3">층/호실</th><th class="py-3 px-3">제조사/모델</th><th class="py-3 px-3">철거일자</th><th class="py-3 px-3">사유</th><th class="py-3 px-3 text-right">관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="removed-table-body" class="divide-y divide-slate-100 text-xs"></tbody>
+                </table>
+            </div>
+            <div id="removed-mobile-list" class="md:hidden divide-y divide-slate-100"></div>
+            <div id="empty-removed" class="hidden p-10 text-center text-sm text-slate-500">철거된 이력이 없습니다.</div>
+        </section>
+
+        <!-- 3. 모델별 에러코드 조회 -->
+        <section id="error-code-section" class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
+            <div class="p-3.5 sm:px-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#e6effb]">
+                <div>
+                    <h2 id="error-section-title" class="text-sm sm:text-base font-bold text-slate-900">가스온풍기 모델별 에러코드 조회</h2>
+                    <p class="text-xs text-slate-500">제조사·코드·증상으로 현장 응급 조치를 검색하세요</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="filter-brand" onchange="renderErrorCodes()" class="bg-white border border-slate-200 text-slate-700 font-semibold rounded-xl px-3 py-2">
+                        <option value="ALL">제조사: 전체</option>
+                        <option value="귀뚜라미">귀뚜라미</option><option value="경동나비엔">경동나비엔</option><option value="린나이">린나이</option>
+                        <option value="삼성">삼성</option><option value="LG">LG</option><option value="캐리어">캐리어</option><option value="위니아">위니아</option><option value="기타/공통">기타/공통</option>
+                    </select>
+                    <input type="text" id="search-error" oninput="debouncedRenderErrorCodes()" placeholder="코드 또는 증상 검색..." class="bg-white border border-slate-200 text-slate-800 rounded-xl px-3 py-2">
+                </div>
+            </div>
+            <div id="error-code-grid" class="p-3.5 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5"></div>
+        </section>
     </main>
 
-    <!-- [모달 1] 폐기품 등록/수정 -->
+    <!-- [폐기물 관리대장] 메인 영역 -->
+    <main id="waste-main-wrap" class="hidden flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+        <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs p-3.5 sm:p-5 space-y-3">
+            <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                <div class="bg-[#dce8f9] rounded-xl p-2.5 sm:p-3.5 border border-[#b8cfef]">
+                    <span class="text-[11px] sm:text-xs font-medium text-slate-600 block">가스/위생배관</span>
+                    <span class="text-lg sm:text-2xl font-extrabold text-[#2155A4] mt-0.5 inline-block"><span id="stat-pipe">0</span><span class="text-[11px] sm:text-xs font-normal text-slate-600 ml-0.5">건</span></span>
+                </div>
+                <div class="bg-emerald-50/70 rounded-xl p-2.5 sm:p-3.5 border border-emerald-100">
+                    <span class="text-[11px] sm:text-xs font-medium text-emerald-700 block">냉난방기</span>
+                    <span class="text-lg sm:text-2xl font-bold text-emerald-700 mt-0.5 inline-block"><span id="stat-hvac">0</span><span class="text-[11px] sm:text-xs font-normal text-emerald-600 ml-0.5">건</span></span>
+                </div>
+                <div class="bg-[#f3f7fd] rounded-xl p-2.5 sm:p-3.5 border border-[#d6e4f7]">
+                    <span class="text-[11px] sm:text-xs font-medium text-slate-600 block">총 수량 합계</span>
+                    <span class="text-lg sm:text-2xl font-extrabold text-[#16325c] mt-0.5 inline-block"><span id="stat-qty">0</span><span class="text-[11px] sm:text-xs font-normal text-slate-500 ml-0.5">개</span></span>
+                </div>
+            </div>
+            <div class="flex items-center justify-between flex-wrap gap-2 pt-1 border-t border-slate-100 text-xs">
+                <span class="text-slate-500">일정 물량 누적 시 일괄 폐기로 한 번에 비워 용량을 가볍게 유지할 수 있습니다.</span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="bulkDisposeWaste('pipe')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">배관 일괄폐기</button>
+                    <button type="button" onclick="bulkDisposeWaste('hvac')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">냉난방기 일괄폐기</button>
+                    <button type="button" onclick="bulkDisposeWaste('ALL')" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">전체 일괄폐기</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 대장 1: 가스/위생배관 폐기품 -->
+        <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
+            <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-sm sm:text-base font-extrabold text-[#16325c]">가스/위생배관 폐기품 대장</h2>
+                    <span id="badge-pipe-count" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0건</span>
+                    <button type="button" onclick="toggleWasteCollapse('pipe')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
+                        <i id="icon-collapse-pipe" data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                        <span id="text-collapse-pipe">대장 접기</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="filter-type-pipe" onchange="renderWasteSection('pipe')" class="bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-2.5 py-1.5">
+                        <option value="ALL">기기종류: 전체</option>
+                    </select>
+                    <input type="text" id="search-pipe" oninput="renderWasteSection('pipe')" placeholder="위치, 모델명, 제조사 검색..." class="bg-white border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-1.5 w-44 sm:w-52">
+                </div>
+            </div>
+            <div id="body-pipe">
+                <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#dce8f9] border-b border-[#b9d0ef] text-xs font-bold text-[#194280] whitespace-nowrap">
+                                <th class="py-2.5 px-3">위치</th><th class="py-2.5 px-3">자산번호</th><th class="py-2.5 px-3">모델명</th><th class="py-2.5 px-3">제조사</th>
+                                <th class="py-2.5 px-3">수량</th><th class="py-2.5 px-3">제조년월</th><th class="py-2.5 px-3">철거일</th><th class="py-2.5 px-3">기기종류</th><th class="py-2.5 px-3 text-right">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-pipe" class="divide-y divide-slate-100 text-xs"></tbody>
+                    </table>
+                </div>
+                <div id="mobile-pipe" class="md:hidden divide-y divide-slate-100"></div>
+                <div id="empty-pipe" class="hidden p-8 text-center text-xs text-slate-500">등록된 가스/위생배관 폐기품이 없습니다.</div>
+            </div>
+            <div id="collapsed-pipe" class="hidden px-4 sm:px-6 py-3 bg-[#f4f8fe] text-xs text-slate-600 flex items-center justify-between">
+                <span>가스/위생배관 폐기품 대장이 접혀 있습니다.</span>
+                <button type="button" onclick="toggleWasteCollapse('pipe')" class="text-[#2155A4] font-bold hover:underline">펼쳐서 보기</button>
+            </div>
+        </section>
+
+        <!-- 대장 2: 냉난방기 폐기품 -->
+        <section class="bg-white rounded-2xl border border-[#bfd2ee] shadow-2xs overflow-hidden">
+            <div class="p-3.5 sm:px-6 border-b border-slate-100 bg-[#eef4fc] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-sm sm:text-base font-extrabold text-[#16325c]">냉난방기 폐기품 대장</h2>
+                    <span id="badge-hvac-count" class="text-xs font-bold text-[#2155A4] bg-[#dce8f9] px-2.5 py-0.5 rounded-full">0건</span>
+                    <button type="button" onclick="toggleWasteCollapse('hvac')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-[#e4edf9] text-[#2155A4] border border-[#c8daf3] inline-flex items-center gap-1">
+                        <i id="icon-collapse-hvac" data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                        <span id="text-collapse-hvac">대장 접기</span>
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="filter-type-hvac" onchange="renderWasteSection('hvac')" class="bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-2.5 py-1.5">
+                        <option value="ALL">기기종류: 전체</option>
+                    </select>
+                    <input type="text" id="search-hvac" oninput="renderWasteSection('hvac')" placeholder="위치, 모델명, 제조사 검색..." class="bg-white border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-1.5 w-44 sm:w-52">
+                </div>
+            </div>
+            <div id="body-hvac">
+                <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#dce8f9] border-b border-[#b9d0ef] text-xs font-bold text-[#194280] whitespace-nowrap">
+                                <th class="py-2.5 px-3">위치</th><th class="py-2.5 px-3">자산번호</th><th class="py-2.5 px-3">모델명</th><th class="py-2.5 px-3">제조사</th>
+                                <th class="py-2.5 px-3">수량</th><th class="py-2.5 px-3">제조년월</th><th class="py-2.5 px-3">철거일</th><th class="py-2.5 px-3">기기종류</th><th class="py-2.5 px-3 text-right">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-hvac" class="divide-y divide-slate-100 text-xs"></tbody>
+                    </table>
+                </div>
+                <div id="mobile-hvac" class="md:hidden divide-y divide-slate-100"></div>
+                <div id="empty-hvac" class="hidden p-8 text-center text-xs text-slate-500">등록된 냉난방기 폐기품이 없습니다.</div>
+            </div>
+            <div id="collapsed-hvac" class="hidden px-4 sm:px-6 py-3 bg-[#f4f8fe] text-xs text-slate-600 flex items-center justify-between">
+                <span>냉난방기 폐기품 대장이 접혀 있습니다.</span>
+                <button type="button" onclick="toggleWasteCollapse('hvac')" class="text-[#2155A4] font-bold hover:underline">펼쳐서 보기</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- [기존 모달 1~5] 기기 등록/수정, 건물관리, 엑셀가져오기, 양식내보내기, 철거사유 -->
+    <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto" onclick="handleModalBackdropClick(event, 'item-modal', closeItemModal)">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
+                <h3 id="item-modal-title" class="text-base font-bold text-slate-900">신규설치</h3>
+                <button onclick="closeItemModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="item-form" onsubmit="handleItemSubmit(event)" class="p-4 sm:p-6 space-y-4">
+                <input type="hidden" id="edit-item-id">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div><label class="block text-xs font-semibold mb-1">건물명 *</label><select id="form-building" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></select></div>
+                    <div><label id="label-floor-or-roomname" class="block text-xs font-semibold mb-1">층 *</label><input type="text" id="form-floor" required placeholder="예: 2층" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block text-xs font-semibold mb-1">호실 *</label><input type="text" id="form-room" required placeholder="예: 201호" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                </div>
+                <div id="aircon-type-fields" class="hidden grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div><label class="block text-xs font-semibold mb-1">구분</label><select id="form-category" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"><option value="벽걸이">벽걸이</option><option value="스탠드">스탠드</option><option value="1way">1way</option><option value="2way">2way</option><option value="4way">4way</option></select></div>
+                    <div><label class="block text-xs font-semibold mb-1">형식</label><select id="form-mode" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"><option value="냉방전용">냉방전용</option><option value="냉난방">냉난방</option></select></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">제조사 *</label>
+                        <select id="form-maker-select" onchange="onMakerSelectChange()" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></select>
+                        <input type="text" id="form-maker" placeholder="제조사 직접입력" class="hidden mt-1.5 w-full bg-white border border-[#2155A4] rounded-xl px-3 py-2">
+                    </div>
+                    <div class="relative">
+                        <label class="block text-xs font-semibold mb-1">모델명 * (입력 시 유사 모델 추천)</label>
+                        <input type="text" id="form-model" required autocomplete="off" placeholder="예: AR16K5190HV" onfocus="renderModelSuggestions()" oninput="renderModelSuggestions()" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2 focus:bg-white focus:border-[#2155A4] focus:outline-none">
+                        <div id="model-autocomplete-list" class="hidden absolute left-0 right-0 top-full mt-1 z-40 bg-white border border-[#bfd2ee] rounded-xl shadow-lg max-h-44 overflow-y-auto divide-y divide-slate-100"></div>
+                    </div>
+                    <div><label class="block text-xs font-semibold mb-1">상태 *</label><select id="form-status" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"><option value="정상">정상</option><option value="점검필요">점검필요</option><option value="고장">고장</option></select></div>
+                </div>
+                <div id="heater-spec-fields" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div><label class="block text-xs font-semibold mb-1">설치일자</label><input type="text" id="form-h-install" placeholder="예: 2022.10" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block text-xs font-semibold mb-1">최근점검일</label><input type="text" id="form-h-recent-check" placeholder="26.11.20" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block text-xs font-semibold mb-1">점검일</label><input type="text" id="form-h-check" placeholder="26.11.25" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block text-xs font-semibold mb-1">추가 비고</label><input type="text" id="form-h-note2" placeholder="추가 비고란" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                </div>
+                <div id="aircon-spec-fields" class="hidden grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div><label class="block text-xs font-semibold mb-1">정격능력</label><input type="text" id="form-ac-cap" placeholder="예: 7.2 kW" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block text-xs font-semibold mb-1">전압</label><select id="form-ac-volt" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></select></div>
+                    <div><label class="block text-xs font-semibold mb-1">냉매</label><select id="form-ac-ref" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></select></div>
+                    <div><label class="block text-xs font-semibold mb-1">제조년월</label><input type="text" id="form-ac-mfg" placeholder="예: 2023.05" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block text-xs font-semibold mb-1">점검일</label><input type="text" id="form-ac-check" placeholder="26.11.25" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                </div>
+                <div><label id="label-note" class="block text-xs font-semibold mb-1">비고</label><input type="text" id="form-note" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeItemModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">취소</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-[#2155A4] text-white">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="building-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
+                <h3 class="text-base font-bold">건물(동) 관리</h3>
+                <button onclick="closeBuildingModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-4 sm:p-5 space-y-4">
+                <form onsubmit="addBuilding(event)" class="flex gap-2">
+                    <input type="text" id="new-building-name" required placeholder="새 건물명 (예: 601관)" class="flex-1 bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
+                    <button type="submit" class="px-4 py-2 bg-[#2155A4] text-white rounded-xl text-xs font-semibold shrink-0">추가</button>
+                </form>
+                <ul id="building-manage-list" class="space-y-2 max-h-60 overflow-y-auto"></ul>
+            </div>
+        </div>
+    </div>
+
+    <div id="excel-import-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
+                <div>
+                    <h3 id="excel-import-title" class="text-base font-bold text-slate-900">엑셀 일괄 가져오기</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">.xlsx, .xls, .csv 파일을 선택하면 열 이름을 자동 인식합니다</p>
+                </div>
+                <button onclick="closeExcelImportModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-4 sm:p-6 space-y-4 text-xs">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#f1f6fc] border border-[#c7d8f0] rounded-xl p-3">
+                    <span id="excel-header-guide" class="text-slate-700 font-semibold"></span>
+                    <button type="button" onclick="downloadExcelTemplate()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-800 font-bold shrink-0">양식 다운로드</button>
+                </div>
+                <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" onchange="handleExcelFileSelect(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-white bg-[#edf3fc] border border-slate-200 rounded-xl p-1.5 cursor-pointer">
+                <div id="excel-preview-box" class="hidden space-y-2">
+                    <div class="flex items-center justify-between"><span class="font-bold text-slate-800">인식 결과 미리보기</span><span id="excel-preview-count" class="font-bold text-[#2155A4]">0건</span></div>
+                    <div class="max-h-40 overflow-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse whitespace-nowrap">
+                            <thead class="bg-[#edf3fc] border-b border-slate-200"><tr><th class="py-2 px-3">건물</th><th class="py-2 px-3">층/호실명</th><th class="py-2 px-3">호실</th><th class="py-2 px-3">제조사</th><th class="py-2 px-3">모델명</th><th class="py-2 px-3">상태</th><th class="py-2 px-3">점검일</th></tr></thead>
+                            <tbody id="excel-preview-tbody" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeExcelImportModal()" class="px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100">취소</button>
+                    <button type="button" id="btn-confirm-excel-import" onclick="confirmExcelImport()" disabled class="px-5 py-2 rounded-xl font-bold bg-[#2155A4] disabled:opacity-40 text-white">일괄 등록하기</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl overflow-hidden my-auto">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
+                <h3 id="export-modal-title" class="text-base font-bold text-slate-900">대장 양식 지정 내보내기</h3>
+                <button onclick="closeExportModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-4 sm:p-6 space-y-4 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label class="flex items-center gap-2 bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer"><input type="radio" name="export-scope" value="ALL" checked><span class="font-semibold">전체 건물 (<span id="exp-count-all">0</span>대)</span></label>
+                    <label class="flex items-center gap-2 bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer"><input type="radio" name="export-scope" value="CURRENT"><span class="font-semibold">현재 필터 목록 (<span id="exp-count-cur">0</span>대)</span></label>
+                </div>
+                <div><label class="block font-bold mb-1.5">포함할 열 선택</label><div id="export-columns-list" class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-[#f3f7fd] p-3 rounded-xl border border-slate-200"></div></div>
+                <div><label class="block font-bold mb-1.5">파일명</label><input type="text" id="export-filename" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2 font-semibold"></div>
+                <div class="pt-3 border-t border-slate-100 flex flex-wrap justify-end gap-2">
+                    <button type="button" onclick="closeExportModal()" class="px-3.5 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100">취소</button>
+                    <button type="button" onclick="executeExport('csv')" class="px-4 py-2 rounded-xl font-bold bg-slate-700 text-white">CSV 다운로드</button>
+                    <button type="button" onclick="executeExport('xlsx')" class="px-4 py-2 rounded-xl font-bold bg-[#2155A4] text-white">엑셀(.xlsx) 다운로드</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="remove-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-rose-50/70">
+                <h3 class="text-base font-bold text-slate-900">기기 철거 처리</h3>
+                <button type="button" onclick="closeRemoveModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="remove-form" onsubmit="confirmRemoveItem(event)" class="p-4 sm:p-5 space-y-4">
+                <input type="hidden" id="remove-target-id">
+                <div id="remove-target-info" class="text-xs font-bold text-slate-700 bg-[#edf3fc] px-3 py-2.5 rounded-xl border border-[#d6e4f7]"></div>
+                <div>
+                    <label for="remove-reason-input" class="block text-xs font-semibold text-slate-700 mb-1">철거 사유 * (입력 후 Enter)</label>
+                    <input type="text" id="remove-reason-input" required placeholder="예: 노후 교체, 호실 리모델링, 고장 폐기 등" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-rose-500 focus:bg-white">
+                </div>
+                <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeRemoveModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">취소</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white">철거 확인</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- [폐기물 모달] 등록/수정, 상세보기, 내보내기 -->
     <div id="waste-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
@@ -287,49 +569,19 @@
             <form id="waste-form" onsubmit="handleWasteSubmit(event)" class="p-4 sm:p-6 space-y-4 text-xs">
                 <input type="hidden" id="edit-waste-id">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block font-semibold mb-1">대장 구분 *</label>
-                        <select id="form-category-group" onchange="onCategoryGroupChange()" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2 font-semibold">
-                            <option value="pipe">가스/위생배관 폐기품</option>
-                            <option value="hvac">냉난방기 폐기품</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block font-semibold mb-1">기기종류 * (드롭다운)</label>
-                        <select id="form-device-type" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2 font-semibold"></select>
-                    </div>
-                    <div>
-                        <label class="block font-semibold mb-1">위치 *</label>
-                        <input type="text" id="form-location" required placeholder="예: 801관 2101호" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
-                    </div>
+                    <div><label class="block font-semibold mb-1">대장 구분 *</label><select id="form-category-group" onchange="onCategoryGroupChange()" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2 font-semibold"><option value="pipe">가스/위생배관 폐기품</option><option value="hvac">냉난방기 폐기품</option></select></div>
+                    <div><label class="block font-semibold mb-1">기기종류 * (드롭다운)</label><select id="form-device-type" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2 font-semibold"></select></div>
+                    <div><label class="block font-semibold mb-1">위치 *</label><input type="text" id="form-location" required placeholder="예: 801관 2101호" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block font-semibold mb-1">자산번호 <span class="text-slate-400 font-normal">(선택)</span></label>
-                        <input type="text" id="form-asset-no" placeholder="미입력 가능" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
-                    </div>
-                    <div>
-                        <label class="block font-semibold mb-1">모델명 *</label>
-                        <input type="text" id="form-model" list="model-autocomplete-list" required placeholder="예: AR16K5190HV" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
-                    </div>
-                    <div>
-                        <label class="block font-semibold mb-1">제조사 *</label>
-                        <input type="text" id="form-maker" required placeholder="예: 삼성, LG, 캐리어" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
-                    </div>
+                    <div><label class="block font-semibold mb-1">자산번호 <span class="text-slate-400 font-normal">(선택)</span></label><input type="text" id="form-asset-no" placeholder="미입력 가능" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block font-semibold mb-1">모델명 *</label><input type="text" id="form-w-model" required placeholder="예: AR16K5190HV" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block font-semibold mb-1">제조사 *</label><input type="text" id="form-w-maker" required placeholder="예: 삼성, LG, 캐리어" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block font-semibold mb-1">수량 *</label>
-                        <input type="number" id="form-qty" min="1" value="1" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
-                    </div>
-                    <div>
-                        <label class="block font-semibold mb-1">제조년월 <span class="text-slate-400 font-normal">(선택)</span></label>
-                        <input type="month" id="form-mfg-date" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
-                    </div>
-                    <div>
-                        <label class="block font-semibold mb-1">철거일 *</label>
-                        <input type="date" id="form-remove-date" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
-                    </div>
+                    <div><label class="block font-semibold mb-1">수량 *</label><input type="number" id="form-qty" min="1" value="1" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block font-semibold mb-1">제조년월 <span class="text-slate-400 font-normal">(선택)</span></label><input type="month" id="form-mfg-date" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block font-semibold mb-1">철거일 *</label><input type="date" id="form-remove-date" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div>
                     <label class="block font-semibold mb-1">사진 (800px JPEG 압축 저장 · 목록에서는 숨김)</label>
@@ -350,26 +602,22 @@
         </div>
     </div>
 
-    <!-- [모달 2] 상세 보기 -->
-    <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
+    <div id="waste-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden my-auto">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
                 <h3 class="text-base font-bold text-slate-900">폐기품 상세 정보</h3>
-                <button type="button" onclick="closeDetailModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <button type="button" onclick="closeWasteDetailModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
-            <div id="detail-modal-body" class="p-5 space-y-3 text-xs"></div>
-            <div class="px-5 py-3 border-t border-slate-100 flex justify-end">
-                <button type="button" onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-[#2155A4] text-white font-bold text-xs">닫기</button>
-            </div>
+            <div id="waste-detail-body" class="p-5 space-y-3 text-xs"></div>
+            <div class="px-5 py-3 border-t border-slate-100 flex justify-end"><button type="button" onclick="closeWasteDetailModal()" class="px-4 py-2 rounded-xl bg-[#2155A4] text-white font-bold text-xs">닫기</button></div>
         </div>
     </div>
 
-    <!-- [모달 3] 엑셀 내보내기 -->
-    <div id="export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4">
+    <div id="waste-export-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
                 <h3 class="text-base font-bold text-slate-900">폐기물 엑셀 내보내기</h3>
-                <button type="button" onclick="closeExportModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <button type="button" onclick="closeWasteExportModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <p class="text-slate-600">내보내기 항목(5개): <strong>사진(등록됨/미등록), 모델명, 제품명(기기종류), 제조사, 수량</strong></p>
@@ -382,542 +630,818 @@
         </div>
     </div>
 
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
     <script>
+        // ★ 여기에 '최종판.v2' 웹 앱 URL(/exec)을 정확히 입력하세요!
         const GAS_API_URL = 'https://script.google.com/macros/s/AKfycby8v4i9MoiOZEydTvmrmIh9U7WdlYt_vKFIk83cImC5Kc-Vb8_fFw20C1pgKfDUEeyoJQ/exec';
 
-        const DEVICE_TYPE_OPTIONS = {
-            pipe: ['가스배관', '위생배관', '밸브·계량기류', '보온재·행거류', '기타 배관자재'],
-            hvac: ['스탠드형 에어컨', '벽걸이형 에어컨', '천장형(1way/2way/4way)', '실외기', '가스온풍기/GHP/EHP', '기타 냉난방기기']
-        };
-
-        let state = {
-            mainModule: 'waste',
-            heaters: [],
-            acs: [],
-            waste: [],
-            accordion: { equipment: false, valves: true, removals: true },
-            collapsed: { pipe: false, hvac: false },
-            draftPhoto: ''
-        };
-
-        function setSyncStatus(text) {
-            const el = document.getElementById('sync-status-text');
-            if (el) el.textContent = text;
-        }
-
-        function pickField(row, keys) {
-            for (const k of keys) {
-                if (row && row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
-                    return String(row[k]).trim();
-                }
-            }
-            return '';
-        }
-
-        function jsonpRequest(action, extraParams = {}) {
+        // JSONP / POST API 호출 헬퍼
+        function apiGet(params) {
             return new Promise((resolve, reject) => {
                 const cbName = '__gas_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
                 const script = document.createElement('script');
-                const timer = setTimeout(() => {
-                    cleanup();
-                    reject(new Error('시트 응답 시간 초과'));
-                }, 15000);
-
-                function cleanup() {
-                    clearTimeout(timer);
-                    delete window[cbName];
-                    if (script.parentNode) script.parentNode.removeChild(script);
-                }
-
-                window[cbName] = (data) => {
-                    cleanup();
-                    resolve(data);
-                };
-
+                const timer = setTimeout(() => { cleanup(); reject(new Error('응답 시간 초과')); }, 15000);
+                function cleanup() { clearTimeout(timer); delete window[cbName]; if (script.parentNode) script.parentNode.removeChild(script); }
+                window[cbName] = (data) => { cleanup(); resolve(data); };
                 const url = new URL(GAS_API_URL);
-                url.searchParams.set('action', action);
+                Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
                 url.searchParams.set('callback', cbName);
-                Object.entries(extraParams).forEach(([k, v]) => url.searchParams.set(k, v));
                 script.src = url.toString();
-                script.onerror = () => {
-                    cleanup();
-                    reject(new Error('API 스크립트 로드 실패'));
-                };
+                script.onerror = () => { cleanup(); reject(new Error('API 로드 실패')); };
                 document.body.appendChild(script);
             });
         }
 
-        async function postToGas(payload) {
+        async function apiPost(payload) {
             await fetch(GAS_API_URL, {
                 method: 'POST',
                 mode: 'no-cors',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 body: JSON.stringify(payload)
             });
+            return { ok: true, lastSaved: getTodayStr() + ' 저장됨' };
         }
 
-        function updateModelAutocomplete() {
-            const set = new Set();
-            [...state.heaters, ...state.acs].forEach((r) => {
-                const m = pickField(r, ['모델명', 'model']);
-                if (m) set.add(m);
-            });
-            const dl = document.getElementById('model-autocomplete-list');
-            if (dl) {
-                dl.innerHTML = Array.from(set).slice(0, 400).map((m) => `<option value="${esc(m)}"></option>`).join('');
+        const DEFAULT_BUILDINGS = ['608관', '609관', '610관', '611관', '703관', '801관', '802관', '806관', '809관', '811관', '812관', '902관', '903관', '906관', '907관'];
+        const FIXED_BUILDING_GROUPS = ['600관', '700관', '800관', '900관', '기타'];
+        const DIRECT_INPUT_VAL = '__DIRECT__';
+
+        const DEVICE_CONFIGS = {
+            heater: {
+                key: 'heater', label: '가스온풍기', title: '가스온풍기 시설,자산관리대장',
+                storageKey: 'heater_ledger_v2_gsheet', listKey: 'heaters', removedKey: 'removedHeaters', hasAcType: false,
+                defaultMakers: ['린나이', '귀뚜라미', '경동나비엔', '삼성', 'LG', '캐리어'],
+                guideText: '열 순서: 건물명, 층, 호실, 제조사, 모델명, 상태, 설치일자, 최근점검일, 비고, 점검일, 비고',
+                columns: [
+                    { key: 'building', label: '건물명' }, { key: 'floor', label: '층' }, { key: 'room', label: '호실' },
+                    { key: 'maker', label: '제조사' }, { key: 'model', label: '모델명' }, { key: 'status', label: '상태' },
+                    { key: 'installDate', label: '설치일자' }, { key: 'recentCheck', label: '최근점검일' },
+                    { key: 'note1', label: '비고' }, { key: 'lastCheck', label: '점검일' }, { key: 'note2', label: '비고(추가)' }
+                ],
+                defaultData: {
+                    buildings: [...DEFAULT_BUILDINGS], heaters: [], removedHeaters: [], gasMainList: [],
+                    errorCodes: [{ id: 'eh1', brand: '기타/공통', models: '가스온풍기 공통', codes: [{ code: 'E1 / 점화불량', symptom: '가스 공급 차단 또는 점화 이상', action: '1. 중간밸브 개방 확인\n2. 전원 리셋 후 재점화\n3. 배기통 막힘 점검' }] }]
+                }
+            },
+            aircon: {
+                key: 'aircon', label: '에어컨', title: '에어컨 시설,자산관리대장',
+                storageKey: 'aircon_ledger_v2_gsheet', listKey: 'aircons', removedKey: 'removedAircons', hasAcType: true,
+                defaultMakers: ['삼성', 'LG', '캐리어', '위니아'],
+                guideText: '열 순서: 건물명, 호실, 호실명, 구분, 형식, 제조사, 모델명, 제조년월, 정격능력, 전압, 냉매, 상태, 점검일, 비고 및 특이사항',
+                columns: [
+                    { key: 'building', label: '건물명' }, { key: 'room', label: '호실' }, { key: 'roomName', label: '호실명' },
+                    { key: 'category', label: '구분' }, { key: 'mode', label: '형식' }, { key: 'maker', label: '제조사' },
+                    { key: 'model', label: '모델명' }, { key: 'mfgDate', label: '제조년월' }, { key: 'capacity', label: '정격능력' },
+                    { key: 'voltage', label: '전압' }, { key: 'refrigerant', label: '냉매' }, { key: 'status', label: '상태' },
+                    { key: 'lastCheck', label: '점검일' }, { key: 'note', label: '비고 및 특이사항' }
+                ],
+                defaultData: {
+                    buildings: [...DEFAULT_BUILDINGS], aircons: [], removedAircons: [],
+                    errorCodes: [
+                        { id: 'ea1', brand: '삼성', models: '시스템 에어컨', codes: [{ code: 'E101 / E102', symptom: '실내기 - 실외기 통신 불량', action: '1. 차단기 확인\n2. 전원 3분 차단 후 재투입' }] },
+                        { id: 'ea2', brand: 'LG', models: '휘센 / 시스템 에어컨', codes: [{ code: 'CH05 / CH38', symptom: '통신 이상 또는 냉매 부족', action: '1. 실외기 전원 및 통신선 점검\n2. 냉매 압력 및 누설 확인' }] },
+                        { id: 'ea3', brand: '기타/공통', models: '에어컨 공통 점검', codes: [{ code: '냉방불량 / 누수', symptom: '필터 먼지 막힘 또는 드레인 배수 불량', action: '1. 실내기 흡입 필터 세척\n2. 드레인 호스 꺾임·막힘 확인' }] }
+                    ]
+                }
             }
+        };
+
+        const tabRuntime = {
+            heater: { state: null, sortedCache: null, selectedGroup: 'ALL', selectedBuilding: 'ALL', isRemovedView: false, isLedgerCollapsed: false, isGasMainCollapsed: false, selectedIds: new Set(), lastSaved: '' },
+            aircon: { state: null, sortedCache: null, selectedGroup: 'ALL', selectedBuilding: 'ALL', isRemovedView: false, isLedgerCollapsed: false, isGasMainCollapsed: false, selectedIds: new Set(), lastSaved: '' }
+        };
+
+        let activeMode = 'heater';
+        let isSavingToCloud = false;
+        let pendingCloudSave = false;
+        let isSyncingFromCloud = false;
+        let autoRefreshTimer = null;
+        let parsedImportRows = [];
+        let ledgerSearchTimer = null;
+        let errorSearchTimer = null;
+
+        const cfg = () => DEVICE_CONFIGS[activeMode];
+        const rt = () => tabRuntime[activeMode];
+        const st = () => rt().state;
+        const getItems = () => st()[cfg().listKey];
+        const getRemoved = () => st()[cfg().removedKey];
+
+        function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function getTodayStr() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+        function formatShortDate(raw) {
+            if (raw === null || raw === undefined) return { valid: true, value: '' };
+            const str = String(raw).trim();
+            if (!str) return { valid: true, value: '' };
+            const m = str.match(/^(\d{2}|\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})$/);
+            if (!m) return { valid: false, value: str };
+            const y = m[1].length === 2 ? `20${m[1]}` : m[1];
+            return { valid: true, value: `${y}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` };
+        }
+        function sortItemsList(items) {
+            return (items || []).slice().sort((a, b) => {
+                const bCmp = String(a.building || '').localeCompare(String(b.building || ''), 'ko', { numeric: true });
+                if (bCmp !== 0) return bCmp;
+                const rCmp = String(a.room || '').localeCompare(String(b.room || ''), 'ko', { numeric: true });
+                if (rCmp !== 0) return rCmp;
+                return String(a.floor || a.roomName || '').localeCompare(String(b.floor || b.roomName || ''), 'ko', { numeric: true });
+            });
+        }
+        function rebuildSortedCache(modeKey = activeMode) {
+            const c = DEVICE_CONFIGS[modeKey], r = tabRuntime[modeKey];
+            const list = r.state?.[c.listKey] || [];
+            const sorted = sortItemsList(list);
+            if (r.state) r.state[c.listKey] = sorted;
+            r.sortedCache = sorted.map(it => ({
+                item: it,
+                searchBlob: [it.building, it.floor, it.room, it.roomName, it.maker, it.model, it.note, it.note1, it.note2, it.category, it.mode, it.voltage, it.refrigerant, it.status].filter(Boolean).join(' ').toLowerCase()
+            }));
+            return r.sortedCache;
+        }
+        function getCachedEntries() { if (!rt().sortedCache) rebuildSortedCache(activeMode); return rt().sortedCache; }
+        function getBuildingGroup(b) { const m = String(b || '').match(/(\d{3})/); if (m) { const g = `${Math.floor(parseInt(m[1], 10) / 100) * 100}관`; if (FIXED_BUILDING_GROUPS.includes(g)) return g; } return '기타'; }
+        function getGroupedBuildingsMap() {
+            const map = new Map(); FIXED_BUILDING_GROUPS.forEach(g => map.set(g, []));
+            const allSet = new Set(st().buildings || []);
+            getItems().forEach(it => { if (it.building) allSet.add(it.building); });
+            Array.from(allSet).sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).forEach(b => map.get(getBuildingGroup(b)).push(b));
+            return map;
+        }
+        function matchesBuildingFilter(b) { if (rt().selectedBuilding !== 'ALL') return b === rt().selectedBuilding; if (rt().selectedGroup !== 'ALL') return getBuildingGroup(b) === rt().selectedGroup; return true; }
+        function getCurrentLocationLabel() { if (rt().selectedBuilding !== 'ALL') return rt().selectedBuilding; if (rt().selectedGroup !== 'ALL') return `${rt().selectedGroup} 전체`; return '전체 건물'; }
+        function normalizeValveItem(v, idx) {
+            const rawStatus = String(v?.status ?? v?.state ?? v?.valveStatus ?? '개방').trim();
+            const isClosed = rawStatus === '폐쇄' || rawStatus === '닫힘' || rawStatus.toLowerCase() === 'closed';
+            return {
+                id: v?.id || `valve_${Date.now()}_${idx}`,
+                building: String(v?.building || v?.buildingName || v?.location || '').trim(),
+                status: isClosed ? '폐쇄' : '개방',
+                openDate: String(v?.openDate ?? v?.openedAt ?? (isClosed ? '' : (v?.updatedAt || ''))).trim(),
+                closeDate: String(v?.closeDate ?? v?.closedAt ?? (isClosed ? (v?.updatedAt || '') : '')).trim(),
+                note: String(v?.note || v?.reason || '').trim()
+            };
+        }
+        function normalizeState(raw, modeKey) {
+            const def = DEVICE_CONFIGS[modeKey].defaultData, lk = DEVICE_CONFIGS[modeKey].listKey, rk = DEVICE_CONFIGS[modeKey].removedKey;
+            const base = raw && typeof raw === 'object' ? raw : {};
+            const sortedList = sortItemsList(Array.isArray(base[lk]) ? base[lk] : [...def[lk]]);
+            const mergedBuildings = Array.from(new Set([...(Array.isArray(base.buildings) ? base.buildings : []), ...sortedList.map(x => x.building).filter(Boolean)]));
+            const normalized = {
+                buildings: mergedBuildings.length ? mergedBuildings : [...def.buildings],
+                [lk]: sortedList,
+                [rk]: Array.isArray(base[rk]) ? base[rk] : [...def[rk]],
+                errorCodes: Array.isArray(base.errorCodes) && base.errorCodes.length ? base.errorCodes : [...def.errorCodes]
+            };
+            if (modeKey === 'heater') {
+                const rawValves = Array.isArray(base.gasMainList) ? base.gasMainList : (Array.isArray(base.gasMains) ? base.gasMains : []);
+                normalized.gasMainList = rawValves.map(normalizeValveItem).filter(x => x.building);
+            }
+            return normalized;
+        }
+        function loadLocalForMode(modeKey) {
+            try { const raw = localStorage.getItem(DEVICE_CONFIGS[modeKey].storageKey); tabRuntime[modeKey].state = normalizeState(raw ? JSON.parse(raw) : null, modeKey); }
+            catch (_) { tabRuntime[modeKey].state = normalizeState(null, modeKey); }
+            rebuildSortedCache(modeKey); saveLocalForMode(modeKey);
+        }
+        function saveLocalForMode(modeKey) { try { localStorage.setItem(DEVICE_CONFIGS[modeKey].storageKey, JSON.stringify(tabRuntime[modeKey].state)); } catch (_) {} }
+        function setSyncStatus(status, text) {
+            const dot = document.getElementById('gas-sync-dot'), label = document.getElementById('gas-sync-text');
+            if (!dot || !label) return;
+            label.textContent = text;
+            dot.className = 'w-1.5 h-1.5 rounded-full ' + (status === 'ok' ? 'bg-emerald-400' : status === 'syncing' ? 'bg-amber-300 animate-pulse' : 'bg-rose-400');
+        }
+        function isUserEditingNow() {
+            for (const mid of ['item-modal', 'building-modal', 'excel-import-modal', 'export-modal', 'remove-modal', 'waste-modal']) {
+                const el = document.getElementById(mid);
+                if (el && !el.classList.contains('hidden')) return true;
+            }
+            const activeEl = document.activeElement;
+            if (activeEl && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName)) {
+                if (!['search-item', 'search-error', 'filter-status', 'filter-category', 'filter-mode', 'filter-brand'].includes(activeEl.id)) return true;
+            }
+            return false;
         }
 
-        async function syncFromSheet() {
-            setSyncStatus('시트 동기화 중...');
+        async function syncFromGoogleSheet(showNotify = false, targetMode = activeMode, isBackground = false) {
+            if (targetMode === 'waste') return syncWasteFromSheet(showNotify);
+            const targetCfg = DEVICE_CONFIGS[targetMode];
+            if (isBackground && (isSavingToCloud || pendingCloudSave || isSyncingFromCloud || isUserEditingNow())) return;
+            isSyncingFromCloud = true;
+            if (targetMode === activeMode && !isBackground) setSyncStatus('syncing', `${targetCfg.label} 시트 불러오는 중...`);
+
             try {
-                const data = await jsonpRequest('loadAll');
-                if (data && data.ok) {
-                    state.heaters = Array.isArray(data.heaters) ? data.heaters : [];
-                    state.acs = Array.isArray(data.acs) ? data.acs : [];
-                    state.waste = Array.isArray(data.waste) ? data.waste : [];
-                    updateModelAutocomplete();
-                    setSyncStatus(`연결됨 · 폐기물 ${state.waste.length}건 · 온풍기 ${state.heaters.length}건 · 에어컨 ${state.acs.length}건`);
-                    renderAll();
-                } else {
-                    setSyncStatus('시트 응답 확인 필요');
+                const res = await apiGet({ action: 'loadState', mode: targetMode });
+                isSyncingFromCloud = false;
+                if (isBackground && (isSavingToCloud || pendingCloudSave || isUserEditingNow())) return;
+                if (res && res.ok && res.state) {
+                    const nextNormalized = normalizeState(res.state, targetMode);
+                    const prevStr = JSON.stringify(tabRuntime[targetMode].state);
+                    tabRuntime[targetMode].state = nextNormalized;
+                    rebuildSortedCache(targetMode);
+                    tabRuntime[targetMode].lastSaved = res.lastSaved || '';
+                    saveLocalForMode(targetMode);
+                    if (targetMode === activeMode) {
+                        if (prevStr !== JSON.stringify(nextNormalized) || !isBackground) {
+                            tabRuntime[targetMode].selectedIds.clear();
+                            renderAll();
+                        }
+                        setSyncStatus('ok', `시트 실시간 동기화 (${nextNormalized[targetCfg.listKey].length}대)`);
+                    }
+                    if (showNotify && targetMode === activeMode) showToast(`${targetCfg.label} 데이터를 불러왔습니다.`, 'success');
                 }
             } catch (err) {
-                setSyncStatus('시트 동기화 오류: ' + err.message);
-            }
-        }
-
-        function switchMainModule(mod) {
-            state.mainModule = mod;
-            ['heaters', 'acs', 'waste'].forEach((m) => {
-                const btn = document.getElementById('main-tab-' + m);
-                if (!btn) return;
-                if (m === mod) {
-                    btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors bg-white text-[#2155A4]';
-                } else {
-                    btn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors text-white/85 hover:text-white';
+                isSyncingFromCloud = false;
+                if (targetMode === activeMode && !isBackground) {
+                    setSyncStatus('error', `${targetCfg.label} 시트 연결 실패`);
+                    showToast(`연결 오류: ${err.message}`, 'error');
                 }
-            });
-
-            const sheetView = document.getElementById('module-sheet-view');
-            const wasteView = document.getElementById('module-waste-view');
-            if (mod === 'waste') {
-                sheetView.classList.add('hidden');
-                wasteView.classList.remove('hidden');
-                renderWasteAll();
-            } else {
-                wasteView.classList.add('hidden');
-                sheetView.classList.remove('hidden');
-                renderSheetModule();
             }
         }
 
-        function toggleAccordion(key) {
-            state.accordion[key] = !state.accordion[key];
-            const isHidden = state.accordion[key];
-            const body = document.getElementById('acc-body-' + key);
-            const text = document.getElementById('text-acc-' + key);
-            const icon = document.getElementById('icon-acc-' + key);
-            if (body) body.classList.toggle('hidden', isHidden);
-            if (text) text.textContent = isHidden ? '펼치기' : '접기';
-            if (icon) icon.setAttribute('data-lucide', isHidden ? 'chevron-down' : 'chevron-up');
+        function startAutoRefreshLoop() {
+            if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+            autoRefreshTimer = setInterval(() => {
+                if (document.hidden || activeMode === 'waste') return;
+                syncFromGoogleSheet(false, activeMode, true);
+            }, 15000);
+        }
+
+        async function pushStateToGoogleSheet(targetMode = activeMode) {
+            if (isSavingToCloud) { pendingCloudSave = true; return; }
+            isSavingToCloud = true;
+            if (targetMode === activeMode) setSyncStatus('syncing', '시트 저장 중...');
+            try {
+                const res = await apiPost({ action: 'saveState', mode: targetMode, state: tabRuntime[targetMode].state });
+                isSavingToCloud = false;
+                if (targetMode === activeMode) setSyncStatus('ok', res.lastSaved || '자동저장 완료');
+            } catch (_) {
+                isSavingToCloud = false;
+                if (targetMode === activeMode) setSyncStatus('error', '저장 실패');
+            }
+            if (pendingCloudSave) { pendingCloudSave = false; pushStateToGoogleSheet(activeMode); }
+        }
+
+        function saveState() { rebuildSortedCache(activeMode); saveLocalForMode(activeMode); pushStateToGoogleSheet(activeMode); }
+
+        async function switchDeviceTab(modeKey) {
+            if (activeMode === modeKey) return;
+            activeMode = modeKey;
+            const activeCls = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors bg-white text-[#2155A4]';
+            const inactiveCls = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors text-white/85 hover:text-white';
+            document.getElementById('tab-heater').className = modeKey === 'heater' ? activeCls : inactiveCls;
+            document.getElementById('tab-aircon').className = modeKey === 'aircon' ? activeCls : inactiveCls;
+            document.getElementById('tab-waste').className = modeKey === 'waste' ? activeCls : inactiveCls;
+
+            const isWaste = modeKey === 'waste';
+            document.getElementById('header-actions-equipment').classList.toggle('hidden', isWaste);
+            document.getElementById('header-actions-waste').classList.toggle('hidden', !isWaste);
+            document.getElementById('header-actions-waste').classList.toggle('flex', isWaste);
+            document.getElementById('equipment-main-wrap').classList.toggle('hidden', isWaste);
+            document.getElementById('waste-main-wrap').classList.toggle('hidden', !isWaste);
+
+            if (isWaste) {
+                document.getElementById('app-title').textContent = '폐기물 시설,자산관리대장';
+                renderWasteAll();
+                await syncWasteFromSheet(false);
+            } else {
+                syncHeaderAndFormMode();
+                renderFilterBar();
+                renderTableHeaders();
+                renderAll();
+                await syncFromGoogleSheet(false, activeMode);
+            }
             lucide.createIcons();
         }
 
-        function renderSheetModule() {
-            const isHeater = state.mainModule === 'heaters';
-            const rows = isHeater ? state.heaters : state.acs;
-            const q = (document.getElementById('sheet-search-input').value || '').trim().toLowerCase();
-            const modelQ = (document.getElementById('sheet-model-input').value || '').trim().toLowerCase();
+        function syncHeaderAndFormMode() {
+            document.getElementById('app-title').textContent = cfg().title;
+            document.getElementById('btn-add-label').textContent = '신규설치';
+            document.getElementById('error-section-title').textContent = `${cfg().label} 모델별 에러코드 조회`;
+            document.getElementById('gas-main-section').classList.toggle('hidden', activeMode !== 'heater');
+        }
 
-            document.getElementById('sheet-view-title').textContent = isHeater ? '가스온풍기 대장' : '에어컨 대장';
-            document.getElementById('sheet-count-badge').textContent = rows.length + '건';
+        // --- 기존 가스온풍기·에어컨 핵심 렌더 함수들 ---
+        function toggleGasMainCollapse() { rt().isGasMainCollapsed = !rt().isGasMainCollapsed; syncGasMainCollapseUI(); }
+        function syncGasMainCollapseUI() {
+            if (activeMode !== 'heater') return;
+            const collapsed = rt().isGasMainCollapsed;
+            const filteredCount = (tabRuntime.heater.state?.gasMainList || []).filter(x => matchesBuildingFilter(x.building)).length;
+            document.getElementById('gas-main-add-form').classList.toggle('hidden', collapsed);
+            document.getElementById('gas-main-collapsible-body').classList.toggle('hidden', collapsed);
+            document.getElementById('gas-main-collapsed-banner').classList.toggle('hidden', !collapsed);
+            document.getElementById('gas-main-collapsed-count').textContent = filteredCount;
+            document.getElementById('gas-main-collapse-text').textContent = collapsed ? '현황 펼치기' : '현황 접기';
+            document.getElementById('gas-main-collapse-icon').setAttribute('data-lucide', collapsed ? 'chevron-down' : 'chevron-up');
+        }
+        function renderGasMainSection() {
+            if (activeMode !== 'heater') return;
+            syncGasMainCollapseUI();
+            const list = (tabRuntime.heater.state?.gasMainList || []).filter(x => matchesBuildingFilter(x.building));
+            document.getElementById('empty-gas-main').classList.toggle('hidden', list.length > 0);
+            document.getElementById('gas-main-tbody').innerHTML = list.map(v => {
+                const isOpen = v.status === '개방';
+                return `<tr class="hover:bg-[#f8fbff] transition-colors">
+                    <td class="py-3.5 px-4 sm:px-6 overflow-hidden"><span class="inline-block max-w-full truncate px-3 py-1 rounded-lg bg-[#dce8f9] text-[#2155A4] text-xs font-extrabold">${escapeHtml(v.building)}</span></td>
+                    <td class="py-3.5 px-3 whitespace-nowrap"><div class="inline-flex items-center gap-2"><button type="button" onclick="toggleGasMainStatus('${v.id}')" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${isOpen ? 'bg-emerald-600' : 'bg-slate-300'}"><span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${isOpen ? 'translate-x-5' : 'translate-x-0'}"></span></button><span class="text-xs font-extrabold px-2 py-0.5 rounded-md ${isOpen ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${isOpen ? '개방' : '폐쇄'}</span></div></td>
+                    <td class="py-3.5 px-3"><input type="text" value="${escapeHtml(v.openDate || '')}" placeholder="예: 26.11.09" onchange="updateGasMainField('${v.id}', 'openDate', this)" class="w-full max-w-[112px] px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${isOpen && v.openDate ? 'bg-emerald-50/50 border-emerald-200 text-emerald-700' : 'bg-white border-slate-200'}"></td>
+                    <td class="py-3.5 px-3"><input type="text" value="${escapeHtml(v.closeDate || '')}" placeholder="예: 26.03.31" onchange="updateGasMainField('${v.id}', 'closeDate', this)" class="w-full max-w-[112px] px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-dashed border-slate-300 bg-white"></td>
+                    <td class="py-3.5 px-3 overflow-hidden"><input type="text" value="${escapeHtml(v.note || '')}" placeholder="밸브 위치, 압력 상태 등 비고..." onchange="updateGasMainField('${v.id}', 'note', this)" class="w-full truncate px-2.5 py-1.5 rounded-lg text-xs bg-transparent hover:bg-[#f3f7fd] focus:bg-white border border-transparent focus:border-[#bfd2ee]"></td>
+                    <td class="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap"><button type="button" onclick="deleteGasMainRow('${v.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td>
+                </tr>`;
+            }).join('');
+            document.getElementById('gas-main-mobile-list').innerHTML = list.map(v => {
+                const isOpen = v.status === '개방';
+                return `<div class="p-4 space-y-3 bg-white"><div class="flex items-center justify-between gap-2"><span class="text-sm font-extrabold text-slate-900">${escapeHtml(v.building)}</span><div class="flex items-center gap-2"><button type="button" onclick="toggleGasMainStatus('${v.id}')" class="relative inline-flex h-6 w-11 rounded-full border-2 border-transparent ${isOpen ? 'bg-emerald-600' : 'bg-slate-300'}"><span class="inline-block h-5 w-5 rounded-full bg-white shadow ${isOpen ? 'translate-x-5' : 'translate-x-0'}"></span></button><button type="button" onclick="deleteGasMainRow('${v.id}')" class="p-1 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div></div>`;
+            }).join('');
+        }
+        function addGasMainRow(e) {
+            e.preventDefault();
+            const inp = document.getElementById('new-gas-main-building');
+            const name = inp.value.trim(); if (!name) return;
+            tabRuntime.heater.state.gasMainList.push({ id: `valve_${Date.now()}`, building: name, status: '개방', openDate: getTodayStr(), closeDate: '', note: '' });
+            inp.value = ''; saveLocalForMode('heater'); pushStateToGoogleSheet('heater'); renderGasMainSection(); lucide.createIcons();
+        }
+        function toggleGasMainStatus(id) {
+            const t = (tabRuntime.heater.state?.gasMainList || []).find(x => x.id === id); if (!t) return;
+            const nextOpen = t.status !== '개방'; t.status = nextOpen ? '개방' : '폐쇄';
+            if (nextOpen && !t.openDate) t.openDate = getTodayStr();
+            if (!nextOpen && !t.closeDate) t.closeDate = getTodayStr();
+            saveLocalForMode('heater'); pushStateToGoogleSheet('heater'); renderGasMainSection(); lucide.createIcons();
+        }
+        function updateGasMainField(id, field, el) {
+            const t = (tabRuntime.heater.state?.gasMainList || []).find(x => x.id === id); if (!t) return;
+            t[field] = el.value.trim(); saveLocalForMode('heater'); pushStateToGoogleSheet('heater'); showToast('저장되었습니다.', 'success');
+        }
+        function deleteGasMainRow(id) {
+            tabRuntime.heater.state.gasMainList = (tabRuntime.heater.state.gasMainList || []).filter(x => x.id !== id);
+            saveLocalForMode('heater'); pushStateToGoogleSheet('heater'); renderGasMainSection(); lucide.createIcons();
+        }
 
-            const normalCount = rows.filter((r) => pickField(r, ['상태', 'status']).includes('정상')).length;
-            document.getElementById('sheet-stat-1').textContent = rows.length;
-            document.getElementById('sheet-stat-2').textContent = normalCount;
-            document.getElementById('sheet-stat-3').textContent = Math.max(0, rows.length - normalCount);
+        function toggleLedgerCollapse() { rt().isLedgerCollapsed = !rt().isLedgerCollapsed; syncCollapseUI(); lucide.createIcons(); }
+        function syncCollapseUI() {
+            const c = rt().isLedgerCollapsed;
+            document.getElementById('ledger-collapsible-body').classList.toggle('hidden', c);
+            document.getElementById('ledger-collapsible-list').classList.toggle('hidden', c);
+            document.getElementById('ledger-collapsed-banner').classList.toggle('hidden', !c);
+            document.getElementById('ledger-collapse-text').textContent = c ? '대장 펼치기' : '대장 접기';
+            document.getElementById('ledger-collapse-icon').setAttribute('data-lucide', c ? 'chevron-down' : 'chevron-up');
+        }
+        function onFilterOrSearchChange() { updateStats(); renderLedger(); }
+        function debouncedLedgerSearch() { clearTimeout(ledgerSearchTimer); ledgerSearchTimer = setTimeout(onFilterOrSearchChange, 90); }
+        function debouncedRenderErrorCodes() { clearTimeout(errorSearchTimer); errorSearchTimer = setTimeout(renderErrorCodes, 90); }
 
-            const filtered = rows.filter((r) => {
-                const m = pickField(r, ['모델명', 'model']).toLowerCase();
-                if (modelQ && !m.includes(modelQ)) return false;
-                if (!q) return true;
-                return JSON.stringify(r).toLowerCase().includes(q);
-            });
-
-            const thead = document.getElementById('sheet-thead');
-            const tbody = document.getElementById('sheet-tbody');
-            const empty = document.getElementById('sheet-empty');
-
-            if (isHeater) {
-                thead.innerHTML = '<tr><th class="py-2.5 px-3">건물명</th><th class="py-2.5 px-3">층</th><th class="py-2.5 px-3">호실</th><th class="py-2.5 px-3">제조사</th><th class="py-2.5 px-3">모델명</th><th class="py-2.5 px-3">상태</th><th class="py-2.5 px-3">최근점검일</th></tr>';
-                tbody.innerHTML = filtered.slice(0, 200).map((r) => `
-                    <tr class="hover:bg-[#f4f8fe]">
-                        <td class="py-2.5 px-3 font-bold text-[#16325c]">${esc(pickField(r, ['건물명']))}</td>
-                        <td class="py-2.5 px-3 text-slate-600">${esc(pickField(r, ['층']))}</td>
-                        <td class="py-2.5 px-3 font-semibold">${esc(pickField(r, ['호실']))}</td>
-                        <td class="py-2.5 px-3 text-slate-700">${esc(pickField(r, ['제조사']))}</td>
-                        <td class="py-2.5 px-3 font-semibold text-[#2155A4]">${esc(pickField(r, ['모델명']))}</td>
-                        <td class="py-2.5 px-3">${esc(pickField(r, ['상태']))}</td>
-                        <td class="py-2.5 px-3 text-slate-600">${esc(pickField(r, ['최근점검일']))}</td>
-                    </tr>
-                `).join('');
-            } else {
-                thead.innerHTML = '<tr><th class="py-2.5 px-3">건물명</th><th class="py-2.5 px-3">호실</th><th class="py-2.5 px-3">구분/형식</th><th class="py-2.5 px-3">제조사</th><th class="py-2.5 px-3">모델명</th><th class="py-2.5 px-3">냉매</th><th class="py-2.5 px-3">상태</th></tr>';
-                tbody.innerHTML = filtered.slice(0, 200).map((r) => `
-                    <tr class="hover:bg-[#f4f8fe]">
-                        <td class="py-2.5 px-3 font-bold text-[#16325c]">${esc(pickField(r, ['건물명']))}</td>
-                        <td class="py-2.5 px-3 font-semibold">${esc(pickField(r, ['호실']))} ${esc(pickField(r, ['호실명']) ? '(' + pickField(r, ['호실명']) + ')' : '')}</td>
-                        <td class="py-2.5 px-3 text-slate-600">${esc([pickField(r, ['구분']), pickField(r, ['형식'])].filter(Boolean).join(' / '))}</td>
-                        <td class="py-2.5 px-3 text-slate-700">${esc(pickField(r, ['제조사']))}</td>
-                        <td class="py-2.5 px-3 font-semibold text-[#2155A4]">${esc(pickField(r, ['모델명']))}</td>
-                        <td class="py-2.5 px-3 text-slate-600">${esc(pickField(r, ['냉매']))}</td>
-                        <td class="py-2.5 px-3">${esc(pickField(r, ['상태']))}</td>
-                    </tr>
-                `).join('');
+        function renderFilterBar() {
+            const acExtra = cfg().hasAcType ? `
+                <select id="filter-category" onchange="onFilterOrSearchChange()" class="bg-[#edf3fc] border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-2.5 py-2">
+                    <option value="ALL">구분: 전체</option><option value="벽걸이">벽걸이</option><option value="스탠드">스탠드</option><option value="1way">1way</option><option value="2way">2way</option><option value="4way">4way</option>
+                </select>
+                <select id="filter-mode" onchange="onFilterOrSearchChange()" class="bg-[#edf3fc] border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-2.5 py-2">
+                    <option value="ALL">형식: 전체</option><option value="냉방전용">냉방전용</option><option value="냉난방">냉난방</option>
+                </select>` : '';
+            document.getElementById('ledger-filters').innerHTML = `${acExtra}
+                <select id="filter-status" onchange="onFilterOrSearchChange()" class="bg-[#edf3fc] border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-2.5 py-2">
+                    <option value="ALL">상태: 전체</option><option value="정상">정상</option><option value="점검필요">점검필요</option><option value="고장">고장</option>
+                </select>
+                <div class="relative flex-1 min-w-[160px] sm:w-52">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5"></i>
+                    <input type="text" id="search-item" oninput="debouncedLedgerSearch()" placeholder="호실, 모델명, 비고 검색..." class="w-full bg-[#edf3fc] border border-slate-200 text-slate-800 rounded-xl pl-8 pr-3 py-2">
+                </div>`;
+        }
+        function renderTableHeaders() {
+            document.getElementById('ledger-colgroup').innerHTML = cfg().hasAcType
+                ? '<col class="w-[4%]"><col class="w-[7%]"><col class="w-[10%]"><col class="w-[10%]"><col class="w-[13%]"><col class="w-[18%]"><col class="w-[8%]"><col class="w-[9%]"><col class="w-[12%]"><col class="w-[9%]">'
+                : '<col class="w-[4%]"><col class="w-[8%]"><col class="w-[11%]"><col class="w-[16%]"><col class="w-[10%]"><col class="w-[9%]"><col class="w-[10%]"><col class="w-[22%]"><col class="w-[10%]">';
+            document.getElementById('ledger-thead-row').innerHTML = [
+                '<th class="py-2.5 px-2 text-center">선택</th><th class="py-2.5 px-2">건물명</th>',
+                cfg().hasAcType ? '<th class="py-2.5 px-2">호실 / 호실명</th><th class="py-2.5 px-2">구분 / 형식</th>' : '<th class="py-2.5 px-2">층 / 호실</th>',
+                '<th class="py-2.5 px-2">제조사 및 모델명</th>',
+                cfg().hasAcType ? '<th class="py-2.5 px-2">제원(정격능력 / 전압 / 냉매 / 제조년월)</th>' : '<th class="py-2.5 px-2">설치일자</th>',
+                '<th class="py-2.5 px-2">상태</th><th class="py-2.5 px-2">점검일</th><th class="py-2.5 px-2">비고</th><th class="py-2.5 px-2 text-right">관리</th>'
+            ].join('');
+        }
+        function getFilteredItems() {
+            const status = document.getElementById('filter-status')?.value || 'ALL';
+            const q = (document.getElementById('search-item')?.value || '').trim().toLowerCase();
+            const cat = cfg().hasAcType ? (document.getElementById('filter-category')?.value || 'ALL') : 'ALL';
+            const mode = cfg().hasAcType ? (document.getElementById('filter-mode')?.value || 'ALL') : 'ALL';
+            return getCachedEntries().filter(({ item: it, searchBlob }) => {
+                if (!matchesBuildingFilter(it.building)) return false;
+                if (status !== 'ALL' && it.status !== status) return false;
+                if (cfg().hasAcType && cat !== 'ALL' && it.category !== cat) return false;
+                if (cfg().hasAcType && mode !== 'ALL' && it.mode !== mode) return false;
+                if (q && !searchBlob.includes(q)) return false;
+                return true;
+            }).map(e => e.item);
+        }
+        function statusBadge(s) {
+            if (s === '정상') return '<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 whitespace-nowrap">● 정상</span>';
+            if (s === '점검필요') return '<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-[#1d4b8f] whitespace-nowrap">▲ 점검필요</span>';
+            return '<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 whitespace-nowrap">■ 고장</span>';
+        }
+        function formatSpecText(it) { return activeMode === 'heater' ? (it.installDate || it.mfgDate || '-') : ([it.capacity, it.voltage, it.refrigerant, it.mfgDate].filter(Boolean).join(' / ') || '-'); }
+        function renderBuildingTabs() {
+            const groupMap = getGroupedBuildingsMap(), items = getItems();
+            document.getElementById('building-group-tabs').innerHTML = ['ALL', ...FIXED_BUILDING_GROUPS].map(g => {
+                const count = g === 'ALL' ? items.length : items.filter(x => getBuildingGroup(x.building) === g).length;
+                const active = rt().selectedGroup === g && !rt().isRemovedView;
+                return `<button type="button" onclick="selectBuildingGroup('${escapeHtml(g)}')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 shrink-0 ${active ? 'bg-[#2155A4] text-white' : 'bg-[#e4edf9] text-[#2155A4]'}"><span>${g === 'ALL' ? '전체 건물' : g}</span><span class="px-1.5 rounded text-[11px] font-extrabold ${active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'}">${count}</span></button>`;
+            }).join('');
+            const subWrap = document.getElementById('building-sub-tabs-wrap'), subContainer = document.getElementById('building-sub-tabs');
+            if (rt().selectedGroup === 'ALL' || rt().isRemovedView) { subWrap.classList.add('hidden'); subContainer.innerHTML = ''; }
+            else {
+                const subBuildings = groupMap.get(rt().selectedGroup) || [];
+                const groupTotal = items.filter(x => getBuildingGroup(x.building) === rt().selectedGroup).length;
+                subWrap.classList.remove('hidden');
+                subContainer.innerHTML = `<button type="button" onclick="selectBuilding('ALL')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold ${rt().selectedBuilding === 'ALL' ? 'bg-[#2155A4] text-white' : 'bg-white text-[#2155A4] border border-[#c8daf3]'}">${rt().selectedGroup} 전체 (${groupTotal})</button>` +
+                    subBuildings.map(b => `<button type="button" onclick="selectBuilding('${escapeHtml(b)}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold ${rt().selectedBuilding === b ? 'bg-[#2155A4] text-white' : 'bg-white text-slate-700 border border-[#c8daf3]'}">${escapeHtml(b)} (${items.filter(x => x.building === b).length})</button>`).join('');
             }
-
-            empty.classList.toggle('hidden', filtered.length > 0);
-            renderValvesAndRemovals();
+            document.getElementById('removed-count').textContent = getRemoved().length;
+        }
+        function selectBuildingGroup(g) { rt().selectedGroup = g; rt().selectedBuilding = 'ALL'; rt().isRemovedView = false; rt().selectedIds.clear(); document.getElementById('active-ledger-section').classList.remove('hidden'); document.getElementById('removed-ledger-section').classList.add('hidden'); renderAll(); }
+        function selectBuilding(b) { rt().selectedBuilding = b; if (b !== 'ALL') rt().selectedGroup = getBuildingGroup(b); rt().isRemovedView = false; rt().selectedIds.clear(); document.getElementById('active-ledger-section').classList.remove('hidden'); document.getElementById('removed-ledger-section').classList.add('hidden'); renderAll(); }
+        function toggleRemovedView() { rt().isRemovedView = !rt().isRemovedView; document.getElementById('active-ledger-section').classList.toggle('hidden', rt().isRemovedView); document.getElementById('removed-ledger-section').classList.toggle('hidden', !rt().isRemovedView); renderAll(); }
+        function updateStats() {
+            const list = getFilteredItems();
+            const normal = list.filter(x => x.status === '정상').length;
+            document.getElementById('stat-total').textContent = list.length;
+            document.getElementById('stat-normal').textContent = normal;
+            document.getElementById('stat-issue').textContent = list.length - normal;
+        }
+        function renderLedger() {
+            document.getElementById('ledger-subtitle').textContent = getCurrentLocationLabel();
+            const list = getFilteredItems();
+            document.getElementById('collapsed-count').textContent = list.length;
+            document.getElementById('selected-item-count').textContent = rt().selectedIds.size;
+            document.getElementById('btn-bulk-delete-selected').disabled = rt().selectedIds.size === 0;
+            document.getElementById('select-all-items').checked = list.length > 0 && list.every(x => rt().selectedIds.has(x.id));
+            document.getElementById('empty-ledger').classList.toggle('hidden', list.length > 0);
+            const isAc = cfg().hasAcType;
+            document.getElementById('item-table-body').innerHTML = list.map(it => {
+                const chk = rt().selectedIds.has(it.id);
+                const locPrimary = isAc ? (it.room || '-') : (it.floor || '-');
+                const locSecondary = isAc ? (it.roomName || it.floor || '-') : (it.room || '-');
+                const noteDisplay = isAc ? (it.note || '-') : ([it.note1, it.note2, it.note].filter(Boolean).join(' / ') || '-');
+                return `<tr class="hover:bg-[#edf3fc]/80 ${chk ? 'bg-[#e3edfb]/70' : ''}">
+                    <td class="py-2.5 px-2 text-center"><input type="checkbox" ${chk ? 'checked' : ''} onchange="toggleSelectItem('${it.id}', this.checked)" class="w-4 h-4 rounded"></td>
+                    <td class="py-2.5 px-2"><span class="inline-block truncate px-2 py-0.5 rounded-lg bg-[#dce8f9] text-[#194280] text-[11px] font-bold">${escapeHtml(it.building)}</span></td>
+                    <td class="py-2.5 px-2"><div class="text-[11px] text-slate-500 truncate">${escapeHtml(locPrimary)}</div><div class="font-bold text-slate-900 truncate">${escapeHtml(locSecondary)}</div></td>
+                    ${isAc ? `<td class="py-2.5 px-2 truncate"><span class="font-bold">${escapeHtml(it.category || '-')}</span> · <span class="text-slate-500">${escapeHtml(it.mode || '-')}</span></td>` : ''}
+                    <td class="py-2.5 px-2"><div class="font-bold truncate">${escapeHtml(it.model)}</div><div class="text-[11px] text-slate-500 truncate">${escapeHtml(it.maker)}</div></td>
+                    <td class="py-2.5 px-2 text-slate-700 truncate">${escapeHtml(formatSpecText(it))}</td>
+                    <td class="py-2.5 px-2">${statusBadge(it.status)}</td>
+                    <td class="py-2.5 px-2"><input type="text" value="${escapeHtml(it.lastCheck || '')}" onchange="handleInlineCheck('${it.id}', this)" class="w-full px-2 py-1 text-xs rounded-lg border bg-[#edf3fc] border-slate-200"></td>
+                    <td class="py-2.5 px-2 text-slate-600 truncate">${escapeHtml(noteDisplay)}</td>
+                    <td class="py-2.5 px-2 text-right whitespace-nowrap"><button type="button" onclick="openItemModal('${it.id}')" class="px-2 py-1 bg-[#e8eff9] text-[#2155A4] rounded-lg text-[11px] font-semibold">수정</button> <button type="button" onclick="openRemoveModal('${it.id}')" class="px-2 py-1 bg-rose-50 text-rose-700 rounded-lg text-[11px] font-semibold">철거</button></td>
+                </tr>`;
+            }).join('');
+            document.getElementById('item-mobile-list').innerHTML = list.map(it => {
+                const chk = rt().selectedIds.has(it.id);
+                return `<div class="p-4 space-y-2 ${chk ? 'bg-[#eef4fc]' : 'bg-white'}"><div class="flex justify-between gap-2"><div class="font-bold text-sm">${escapeHtml(it.building)} ${escapeHtml(it.room || '')} · ${escapeHtml(it.model || '')}</div><div class="space-x-1 shrink-0"><button onclick="openItemModal('${it.id}')" class="px-2 py-1 bg-[#e8eff9] text-[#2155A4] rounded-lg text-xs font-semibold">수정</button><button onclick="openRemoveModal('${it.id}')" class="px-2 py-1 bg-rose-50 text-rose-700 rounded-lg text-xs font-semibold">철거</button></div></div></div>`;
+            }).join('');
+        }
+        function toggleSelectItem(id, checked) { checked ? rt().selectedIds.add(id) : rt().selectedIds.delete(id); renderLedger(); }
+        function toggleSelectAllItems(checked) { getFilteredItems().forEach(x => checked ? rt().selectedIds.add(x.id) : rt().selectedIds.delete(x.id)); renderLedger(); }
+        function handleInlineCheck(id, el) { const t = getItems().find(x => x.id === id); if (!t) return; t.lastCheck = el.value.trim(); saveState(); showToast('점검일이 저장되었습니다.', 'success'); }
+        function bulkDeleteItems(onlySelected) {
+            const ids = onlySelected ? Array.from(rt().selectedIds) : getFilteredItems().map(x => x.id);
+            if (!ids.length) return;
+            const set = new Set(ids); st()[cfg().listKey] = getItems().filter(x => !set.has(x.id)); rt().selectedIds.clear(); saveState(); renderAll();
+        }
+        function openRemoveModal(id) {
+            const item = getItems().find(x => x.id === id); if (!item) return;
+            document.getElementById('remove-target-id').value = id;
+            document.getElementById('remove-target-info').textContent = `${item.building} · ${item.room} (${item.maker} ${item.model})`;
+            document.getElementById('remove-reason-input').value = '';
+            document.getElementById('remove-modal').classList.remove('hidden'); document.getElementById('remove-modal').classList.add('flex');
+        }
+        function closeRemoveModal() { document.getElementById('remove-modal').classList.add('hidden'); document.getElementById('remove-modal').classList.remove('flex'); }
+        function confirmRemoveItem(e) {
+            e.preventDefault();
+            const id = document.getElementById('remove-target-id').value, reason = document.getElementById('remove-reason-input').value.trim();
+            const idx = getItems().findIndex(x => x.id === id); if (idx === -1) return;
+            const [item] = getItems().splice(idx, 1);
+            getRemoved().unshift({ ...item, removedDate: getTodayStr(), reason });
+            saveState(); closeRemoveModal(); renderAll(); showToast('철거 보관함으로 이동되었습니다.', 'info');
+        }
+        function restoreRemovedItem(id) {
+            const idx = getRemoved().findIndex(x => x.id === id); if (idx === -1) return;
+            const [item] = getRemoved().splice(idx, 1); delete item.removedDate; delete item.reason;
+            getItems().push({ ...item, status: '점검필요' }); saveState(); renderAll();
+        }
+        function deleteRemovedItem(id) {
+            const idx = getRemoved().findIndex(x => x.id === id); if (idx === -1) return;
+            getRemoved().splice(idx, 1); saveState(); renderAll();
+        }
+        function renderRemovedLedger() {
+            const list = getRemoved();
+            document.getElementById('empty-removed').classList.toggle('hidden', list.length > 0);
+            document.getElementById('removed-table-body').innerHTML = list.map(r => `<tr><td class="py-3 px-3 font-semibold">${escapeHtml(r.building)}</td><td class="py-3 px-3">${escapeHtml(r.floor || '')} ${escapeHtml(r.room || '')}</td><td class="py-3 px-3">${escapeHtml(r.maker)} · ${escapeHtml(r.model)}</td><td class="py-3 px-3 text-rose-600 font-semibold">${escapeHtml(r.removedDate)}</td><td class="py-3 px-3">${escapeHtml(r.reason || '-')}</td><td class="py-3 px-3 text-right space-x-1"><button onclick="restoreRemovedItem('${r.id}')" class="px-2.5 py-1 bg-[#e8eff9] text-[#2155A4] rounded-lg text-xs font-semibold">복원</button><button onclick="deleteRemovedItem('${r.id}')" class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded-lg text-xs font-semibold">삭제</button></td></tr>`).join('');
+        }
+        function renderErrorCodes() {
+            const brand = document.getElementById('filter-brand').value, q = document.getElementById('search-error').value.trim().toLowerCase();
+            const groups = (st().errorCodes || []).filter(g => (brand === 'ALL' || g.brand === brand) && (!q || JSON.stringify(g).toLowerCase().includes(q)));
+            document.getElementById('error-code-grid').innerHTML = groups.map(g => `<div class="border border-slate-200 rounded-2xl bg-white overflow-hidden"><div class="px-4 py-3 bg-[#edf3fc] border-b border-slate-100 flex items-center gap-2"><span class="px-2 py-0.5 rounded-md bg-[#2155A4] text-white text-[11px] font-bold">${escapeHtml(g.brand)}</span><h4 class="text-sm font-extrabold">${escapeHtml(g.models)}</h4></div><div class="p-4 space-y-2.5">${(g.codes || []).map(c => `<div class="p-3 rounded-xl bg-[#edf3fc]/70"><div class="flex items-center gap-2 mb-1"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-extrabold">${escapeHtml(c.code)}</span><span class="text-xs font-bold">${escapeHtml(c.symptom)}</span></div><div class="text-xs text-slate-600 whitespace-pre-line">${escapeHtml(c.action)}</div></div>`).join('')}</div></div>`).join('');
         }
 
-        function renderValvesAndRemovals() {
-            const buildings = new Set();
-            [...state.heaters, ...state.acs].forEach((r) => {
-                const b = pickField(r, ['건물명', 'building']);
-                if (b) buildings.add(b);
-            });
-            const bList = Array.from(buildings).sort();
-            document.getElementById('valve-count-badge').textContent = bList.length + '개동';
-            document.getElementById('valve-status-list').innerHTML = bList.length
-                ? bList.map((b) => `<div class="p-2.5 rounded-xl bg-[#f4f8fe] border border-[#d6e4f7] flex items-center justify-between"><span class="font-bold text-[#16325c]">${esc(b)}</span><span class="px-2 py-0.5 rounded bg-[#dce8f9] text-[#2155A4] font-bold">개방 확인</span></div>`).join('')
-                : '<div class="text-slate-400">연동된 건물 데이터가 없습니다.</div>';
-
-            document.getElementById('removal-count-badge').textContent = state.waste.length + '건';
-            document.getElementById('removal-history-list').innerHTML = state.waste.length
-                ? state.waste.map((w) => `<div class="py-2 flex items-center justify-between gap-2"><span class="font-semibold text-[#16325c]">${esc(w.location)} · ${esc(w.model)} (${Number(w.qty) || 1}개)</span><span class="text-slate-500">철거일 ${esc(w.removeDate || '-')}</span></div>`).join('')
-                : '<div class="text-slate-400">등록된 철거이력이 없습니다.</div>';
+        // 모델 자동완성 & 폼 모달
+        function populateFormDropdowns(currentItem = null) {
+            const items = getItems(), makerSet = new Set(cfg().defaultMakers);
+            items.forEach(x => { if (x.maker && x.maker !== '미지정') makerSet.add(String(x.maker).trim()); });
+            const makers = Array.from(makerSet), makerSel = document.getElementById('form-maker-select'), makerInp = document.getElementById('form-maker');
+            makerSel.innerHTML = makers.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('') + `<option value="${DIRECT_INPUT_VAL}">직접입력...</option>`;
+            if (currentItem?.maker && makers.includes(currentItem.maker)) { makerSel.value = currentItem.maker; makerInp.classList.add('hidden'); }
+            else if (currentItem?.maker) { makerSel.value = DIRECT_INPUT_VAL; makerInp.value = currentItem.maker; makerInp.classList.remove('hidden'); }
+            else { makerSel.value = makers[0]; makerInp.classList.add('hidden'); }
+            document.getElementById('form-model').value = currentItem?.model || '';
+            if (cfg().hasAcType) {
+                const volts = Array.from(new Set(items.map(x => x.voltage).filter(Boolean)));
+                const refs = Array.from(new Set(items.map(x => x.refrigerant).filter(Boolean)));
+                document.getElementById('form-ac-volt').innerHTML = '<option value="">선택 안함</option>' + volts.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+                document.getElementById('form-ac-volt').value = currentItem?.voltage || '';
+                document.getElementById('form-ac-ref').innerHTML = '<option value="">선택 안함</option>' + refs.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+                document.getElementById('form-ac-ref').value = currentItem?.refrigerant || '';
+            }
+        }
+        function renderModelSuggestions() {
+            const box = document.getElementById('model-autocomplete-list'), q = document.getElementById('form-model').value.trim().toLowerCase();
+            const map = new Map();
+            getItems().forEach(x => { if (x.model && (!q || x.model.toLowerCase().includes(q))) map.set(x.model, (map.get(x.model) || 0) + 1); });
+            const list = Array.from(map.entries()).slice(0, 12);
+            if (!list.length) { box.classList.add('hidden'); return; }
+            box.innerHTML = list.map(([m, cnt]) => `<button type="button" onmousedown="document.getElementById('form-model').value='${escapeHtml(m)}';document.getElementById('model-autocomplete-list').classList.add('hidden')" class="w-full px-3 py-2 text-left hover:bg-[#eef4fc] flex justify-between text-xs"><span class="font-bold">${escapeHtml(m)}</span><span class="text-slate-500">${cnt}대</span></button>`).join('');
+            box.classList.remove('hidden');
+        }
+        function handleModalBackdropClick(e, id, fn) { if (e.target.id === id) fn(); }
+        function onMakerSelectChange() {
+            const sel = document.getElementById('form-maker-select'), inp = document.getElementById('form-maker');
+            inp.classList.toggle('hidden', sel.value !== DIRECT_INPUT_VAL);
+        }
+        function openItemModal(id = null) {
+            const isAc = cfg().hasAcType;
+            document.getElementById('aircon-type-fields').classList.toggle('hidden', !isAc); document.getElementById('aircon-type-fields').classList.toggle('grid', isAc);
+            document.getElementById('heater-spec-fields').classList.toggle('hidden', isAc); document.getElementById('heater-spec-fields').classList.toggle('grid', !isAc);
+            document.getElementById('aircon-spec-fields').classList.toggle('hidden', !isAc); document.getElementById('aircon-spec-fields').classList.toggle('grid', isAc);
+            const bSel = document.getElementById('form-building');
+            bSel.innerHTML = [...st().buildings].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+            document.getElementById('item-form').reset(); document.getElementById('edit-item-id').value = '';
+            if (id) {
+                const it = getItems().find(x => x.id === id); if (!it) return;
+                document.getElementById('edit-item-id').value = it.id; bSel.value = it.building;
+                document.getElementById('form-floor').value = isAc ? (it.roomName || it.floor || '') : (it.floor || '');
+                document.getElementById('form-room').value = it.room || ''; document.getElementById('form-status').value = it.status || '정상';
+                document.getElementById('form-note').value = it.note || '';
+                populateFormDropdowns(it);
+            } else { populateFormDropdowns(null); }
+            document.getElementById('item-modal').classList.remove('hidden'); document.getElementById('item-modal').classList.add('flex');
+        }
+        function closeItemModal() { document.getElementById('item-modal').classList.add('hidden'); document.getElementById('item-modal').classList.remove('flex'); }
+        function handleItemSubmit(e) {
+            e.preventDefault();
+            const isAc = cfg().hasAcType, makerSel = document.getElementById('form-maker-select').value;
+            const payload = {
+                building: document.getElementById('form-building').value,
+                floor: document.getElementById('form-floor').value.trim(),
+                room: document.getElementById('form-room').value.trim(),
+                maker: makerSel === DIRECT_INPUT_VAL ? document.getElementById('form-maker').value.trim() : makerSel,
+                model: document.getElementById('form-model').value.trim(),
+                status: document.getElementById('form-status').value,
+                note: document.getElementById('form-note').value.trim()
+            };
+            if (isAc) {
+                payload.roomName = payload.floor; payload.category = document.getElementById('form-category').value;
+                payload.mode = document.getElementById('form-mode').value; payload.mfgDate = document.getElementById('form-ac-mfg').value.trim();
+                payload.capacity = document.getElementById('form-ac-cap').value.trim(); payload.voltage = document.getElementById('form-ac-volt').value;
+                payload.refrigerant = document.getElementById('form-ac-ref').value; payload.lastCheck = document.getElementById('form-ac-check').value.trim();
+            } else {
+                payload.installDate = document.getElementById('form-h-install').value.trim();
+                payload.recentCheck = document.getElementById('form-h-recent-check').value.trim();
+                payload.lastCheck = document.getElementById('form-h-check').value.trim();
+                payload.note1 = payload.note; payload.note2 = document.getElementById('form-h-note2').value.trim();
+            }
+            const editId = document.getElementById('edit-item-id').value;
+            if (editId) { const idx = getItems().findIndex(x => x.id === editId); if (idx !== -1) getItems()[idx] = { ...getItems()[idx], ...payload }; }
+            else getItems().push({ id: `${activeMode}_${Date.now()}`, ...payload });
+            saveState(); closeItemModal(); renderAll(); showToast('저장되었습니다.', 'success');
         }
 
-        function populateFilterOptions() {
-            ['pipe', 'hvac'].forEach((group) => {
-                const sel = document.getElementById('filter-type-' + group);
+        function openBuildingModal() {
+            document.getElementById('building-manage-list').innerHTML = [...st().buildings].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true })).map(b => `<li class="flex items-center justify-between bg-[#edf3fc] px-3 py-2 rounded-xl text-xs font-bold"><span>${escapeHtml(b)}</span><button onclick="deleteBuilding('${escapeHtml(b)}')" class="text-rose-600">삭제</button></li>`).join('');
+            document.getElementById('building-modal').classList.remove('hidden'); document.getElementById('building-modal').classList.add('flex');
+        }
+        function closeBuildingModal() { document.getElementById('building-modal').classList.add('hidden'); document.getElementById('building-modal').classList.remove('flex'); }
+        function addBuilding(e) { e.preventDefault(); const n = document.getElementById('new-building-name').value.trim(); if (n && !st().buildings.includes(n)) { st().buildings.push(n); saveState(); openBuildingModal(); renderAll(); } }
+        function deleteBuilding(n) { st().buildings = st().buildings.filter(b => b !== n); saveState(); openBuildingModal(); renderAll(); }
+
+        function openExcelImportModal() { document.getElementById('excel-header-guide').textContent = cfg().guideText; document.getElementById('excel-import-modal').classList.remove('hidden'); document.getElementById('excel-import-modal').classList.add('flex'); }
+        function closeExcelImportModal() { document.getElementById('excel-import-modal').classList.add('hidden'); document.getElementById('excel-import-modal').classList.remove('flex'); }
+        function handleExcelFileSelect(e) {
+            const file = e.target.files?.[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+                const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+                parsedImportRows = rawRows.map(r => ({
+                    building: r['건물명'] || '608관', floor: r['층'] || r['호실명'] || '', room: r['호실'] || '',
+                    roomName: r['호실명'] || '', category: r['구분'] || '', mode: r['형식'] || '',
+                    maker: r['제조사'] || '', model: r['모델명'] || '', mfgDate: r['제조년월'] || '',
+                    capacity: r['정격능력'] || '', voltage: r['전압'] || '', refrigerant: r['냉매'] || '',
+                    status: r['상태'] || '정상', lastCheck: r['점검일'] || '', note: r['비고 및 특이사항'] || r['비고'] || ''
+                }));
+                document.getElementById('excel-preview-box').classList.remove('hidden');
+                document.getElementById('excel-preview-count').textContent = `${parsedImportRows.length}건`;
+                document.getElementById('btn-confirm-excel-import').disabled = parsedImportRows.length === 0;
+            };
+            reader.readAsArrayBuffer(file);
+        }
+        function confirmExcelImport() {
+            parsedImportRows.forEach((x, i) => getItems().push({ id: `${activeMode}_${Date.now()}_${i}`, ...x }));
+            saveState(); closeExcelImportModal(); renderAll(); showToast(`${parsedImportRows.length}건 등록됨`, 'success');
+        }
+        function downloadExcelTemplate() {
+            const ws = XLSX.utils.json_to_sheet([activeMode === 'aircon' ? { 건물명: '801관', 호실: '2101호', 호실명: '강의실', 구분: '4way', 형식: '냉난방', 제조사: '삼성', 모델명: 'AC072RN4DKH', 상태: '정상' } : { 건물명: '801관', 층: '1층', 호실: '101호', 제조사: '린나이', 모델명: 'RGH-300', 상태: '정상' }]);
+            const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '목록'); XLSX.writeFile(wb, `${cfg().label}_양식.xlsx`);
+        }
+
+        function openExportModal() {
+            document.getElementById('exp-count-all').textContent = getItems().length;
+            document.getElementById('exp-count-cur').textContent = getFilteredItems().length;
+            document.getElementById('export-filename').value = `${cfg().label}_관리대장_${getTodayStr()}`;
+            document.getElementById('export-columns-list').innerHTML = cfg().columns.map(c => `<label class="flex items-center gap-1.5 bg-white px-2.5 py-2 rounded-lg border border-slate-200"><input type="checkbox" class="export-col-chk" value="${c.key}" checked><span>${c.label}</span></label>`).join('');
+            document.getElementById('export-modal').classList.remove('hidden'); document.getElementById('export-modal').classList.add('flex');
+        }
+        function closeExportModal() { document.getElementById('export-modal').classList.add('hidden'); document.getElementById('export-modal').classList.remove('flex'); }
+        function executeExport(format) {
+            const scope = document.querySelector('input[name="export-scope"]:checked')?.value || 'ALL';
+            const list = scope === 'CURRENT' ? getFilteredItems() : sortItemsList(getItems());
+            const keys = new Set(Array.from(document.querySelectorAll('.export-col-chk:checked')).map(x => x.value));
+            const cols = cfg().columns.filter(c => keys.has(c.key));
+            const name = document.getElementById('export-filename').value.trim();
+            if (format === 'csv') {
+                const blob = new Blob(['\uFEFF' + [cols.map(c => c.label), ...list.map(it => cols.map(c => `"${String(it[c.key] ?? '').replace(/"/g, '""')}"`))].map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}.csv`; a.click();
+            } else {
+                const ws = XLSX.utils.aoa_to_sheet([cols.map(c => c.label), ...list.map(it => cols.map(c => it[c.key] ?? ''))]);
+                const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, cfg().label); XLSX.writeFile(wb, `${name}.xlsx`);
+            }
+            closeExportModal();
+        }
+
+        // --- 폐기물 모듈 로직 ---
+        const WASTE_TYPES = {
+            pipe: ['가스배관', '위생배관', '밸브·계량기류', '보온재·행거류', '기타 배관자재'],
+            hvac: ['스탠드형 에어컨', '벽걸이형 에어컨', '천장형(1way/2way/4way)', '실외기', '가스온풍기/GHP/EHP', '기타 냉난방기기']
+        };
+        let wasteItems = [], wasteCollapsed = { pipe: false, hvac: false }, wasteDraftPhoto = '';
+
+        async function syncWasteFromSheet(notify = false) {
+            setSyncStatus('syncing', '폐기물 시트 동기화 중...');
+            try {
+                const res = await apiGet({ action: 'loadState', mode: 'waste' });
+                if (res && res.ok) {
+                    wasteItems = Array.isArray(res.waste) ? res.waste : [];
+                    renderWasteAll();
+                    setSyncStatus('ok', `폐기물 동기화 완료 (${wasteItems.length}건)`);
+                    if (notify) showToast('폐기물 목록을 불러왔습니다.', 'success');
+                }
+            } catch (e) { setSyncStatus('error', '폐기물 동기화 실패'); }
+        }
+        function toggleWasteCollapse(g) {
+            wasteCollapsed[g] = !wasteCollapsed[g];
+            const c = wasteCollapsed[g];
+            document.getElementById('body-' + g).classList.toggle('hidden', c);
+            document.getElementById('collapsed-' + g).classList.toggle('hidden', !c);
+            document.getElementById('text-collapse-' + g).textContent = c ? '대장 펼치기' : '대장 접기';
+            document.getElementById('icon-collapse-' + g).setAttribute('data-lucide', c ? 'chevron-down' : 'chevron-up');
+            lucide.createIcons();
+        }
+        function onCategoryGroupChange(selVal = '') {
+            const g = document.getElementById('form-category-group').value;
+            const sel = document.getElementById('form-device-type');
+            sel.innerHTML = WASTE_TYPES[g].map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+            if (selVal) sel.value = selVal;
+        }
+        function renderWasteAll() {
+            ['pipe', 'hvac'].forEach(g => {
+                const sel = document.getElementById('filter-type-' + g);
                 const prev = sel.value || 'ALL';
-                sel.innerHTML = '<option value="ALL">기기종류: 전체</option>' +
-                    DEVICE_TYPE_OPTIONS[group].map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+                sel.innerHTML = '<option value="ALL">기기종류: 전체</option>' + WASTE_TYPES[g].map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
                 sel.value = prev;
             });
+            const pList = wasteItems.filter(x => x.categoryGroup === 'pipe');
+            const hList = wasteItems.filter(x => x.categoryGroup === 'hvac');
+            document.getElementById('stat-pipe').textContent = pList.length;
+            document.getElementById('stat-hvac').textContent = hList.length;
+            document.getElementById('stat-qty').textContent = wasteItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+            document.getElementById('badge-pipe-count').textContent = pList.length + '건';
+            document.getElementById('badge-hvac-count').textContent = hList.length + '건';
+            renderWasteSection('pipe'); renderWasteSection('hvac');
         }
-
-        function onCategoryGroupChange(selectedType = '') {
-            const group = document.getElementById('form-category-group').value;
-            const sel = document.getElementById('form-device-type');
-            const list = DEVICE_TYPE_OPTIONS[group] || [];
-            sel.innerHTML = list.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
-            if (selectedType && list.includes(selectedType)) {
-                sel.value = selectedType;
-            }
+        function renderWasteSection(g) {
+            const q = (document.getElementById('search-' + g).value || '').trim().toLowerCase();
+            const tf = document.getElementById('filter-type-' + g).value;
+            const rows = wasteItems.filter(x => x.categoryGroup === g && (tf === 'ALL' || x.deviceType === tf) && (!q || JSON.stringify(x).toLowerCase().includes(q)));
+            document.getElementById('empty-' + g).classList.toggle('hidden', rows.length > 0);
+            document.getElementById('tbody-' + g).innerHTML = rows.map(it => `<tr class="hover:bg-[#f4f8fe]"><td class="py-2.5 px-3 font-bold">${escapeHtml(it.location)}</td><td class="py-2.5 px-3">${escapeHtml(it.assetNo || '-')}</td><td class="py-2.5 px-3 font-semibold text-[#2155A4]">${escapeHtml(it.model)}</td><td class="py-2.5 px-3">${escapeHtml(it.maker)}</td><td class="py-2.5 px-3 font-bold">${Number(it.qty) || 1}</td><td class="py-2.5 px-3">${escapeHtml(it.mfgDate || '-')}</td><td class="py-2.5 px-3">${escapeHtml(it.removeDate || '-')}</td><td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-[#dce8f9] text-[#194280] font-semibold">${escapeHtml(it.deviceType)}</span></td><td class="py-2.5 px-3 text-right space-x-1"><button onclick="openWasteDetailModal('${it.id}')" class="px-2 py-1 rounded bg-[#eef4fc] text-[#2155A4] font-bold">보기</button><button onclick="openWasteModal('${it.id}')" class="px-2 py-1 rounded bg-slate-100 font-semibold">수정</button><button onclick="deleteWasteItem('${it.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 font-semibold">폐기</button></td></tr>`).join('');
+            document.getElementById('mobile-' + g).innerHTML = rows.map(it => `<div class="p-3.5 text-xs space-y-1.5"><div class="flex justify-between font-bold"><span>${escapeHtml(it.location)} · ${escapeHtml(it.model)}</span><span class="px-2 py-0.5 rounded bg-[#dce8f9] text-[#194280]">${escapeHtml(it.deviceType)}</span></div><div class="flex justify-end gap-1.5"><button onclick="openWasteDetailModal('${it.id}')" class="px-2 py-1 rounded bg-[#eef4fc] text-[#2155A4] font-bold">보기</button><button onclick="openWasteModal('${it.id}')" class="px-2 py-1 rounded bg-slate-100">수정</button><button onclick="deleteWasteItem('${it.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700">폐기</button></div></div>`).join('');
         }
-
-        function toggleSectionCollapse(group) {
-            state.collapsed[group] = !state.collapsed[group];
-            const isCol = state.collapsed[group];
-            document.getElementById('body-' + group).classList.toggle('hidden', isCol);
-            document.getElementById('collapsed-' + group).classList.toggle('hidden', !isCol);
-            document.getElementById('text-collapse-' + group).textContent = isCol ? '대장 펼치기' : '대장 접기';
-            const icon = document.getElementById('icon-collapse-' + group);
-            if (icon) icon.setAttribute('data-lucide', isCol ? 'chevron-down' : 'chevron-up');
-            lucide.createIcons();
-        }
-
-        function renderWasteAll() {
-            const pipeItems = state.waste.filter((x) => x.categoryGroup === 'pipe');
-            const hvacItems = state.waste.filter((x) => x.categoryGroup === 'hvac');
-            const totalQty = state.waste.reduce((sum, x) => sum + (Number(x.qty) || 0), 0);
-
-            document.getElementById('stat-pipe').textContent = pipeItems.length;
-            document.getElementById('stat-hvac').textContent = hvacItems.length;
-            document.getElementById('stat-qty').textContent = totalQty;
-            document.getElementById('badge-pipe-count').textContent = pipeItems.length + '건';
-            document.getElementById('badge-hvac-count').textContent = hvacItems.length + '건';
-
-            renderSection('pipe');
-            renderSection('hvac');
-        }
-
-        function renderSection(group) {
-            const q = (document.getElementById('search-' + group).value || '').trim().toLowerCase();
-            const typeFilter = document.getElementById('filter-type-' + group).value;
-
-            const rows = state.waste.filter((item) => {
-                if (item.categoryGroup !== group) return false;
-                if (typeFilter !== 'ALL' && item.deviceType !== typeFilter) return false;
-                if (!q) return true;
-                return [item.location, item.assetNo, item.model, item.maker, item.deviceType, item.removeDate]
-                    .some((v) => String(v || '').toLowerCase().includes(q));
-            });
-
-            const tbody = document.getElementById('tbody-' + group);
-            const mobile = document.getElementById('mobile-' + group);
-            const empty = document.getElementById('empty-' + group);
-
-            if (!rows.length) {
-                tbody.innerHTML = '';
-                mobile.innerHTML = '';
-                empty.classList.remove('hidden');
-                return;
-            }
-            empty.classList.add('hidden');
-
-            tbody.innerHTML = rows.map((item) => `
-                <tr class="hover:bg-[#f4f8fe]">
-                    <td class="py-2.5 px-3 font-bold text-[#16325c]">${esc(item.location)}</td>
-                    <td class="py-2.5 px-3 text-slate-600">${esc(item.assetNo || '-')}</td>
-                    <td class="py-2.5 px-3 font-semibold text-[#2155A4]">${esc(item.model)}</td>
-                    <td class="py-2.5 px-3 text-slate-700">${esc(item.maker)}</td>
-                    <td class="py-2.5 px-3 font-bold">${Number(item.qty) || 1}</td>
-                    <td class="py-2.5 px-3 text-slate-600">${esc(item.mfgDate || '-')}</td>
-                    <td class="py-2.5 px-3 text-slate-600">${esc(item.removeDate || '-')}</td>
-                    <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-md bg-[#dce8f9] text-[#194280] font-semibold">${esc(item.deviceType)}</span></td>
-                    <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-                        <button type="button" onclick="openDetailModal('${item.id}')" class="px-2 py-1 rounded-lg bg-[#eef4fc] hover:bg-[#dce8f9] text-[#2155A4] font-bold">보기</button>
-                        <button type="button" onclick="openWasteModal('${item.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">수정</button>
-                        <button type="button" onclick="deleteWasteItem('${item.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold">폐기</button>
-                    </td>
-                </tr>
-            `).join('');
-
-            mobile.innerHTML = rows.map((item) => `
-                <div class="p-3.5 space-y-2 text-xs">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-extrabold text-[#16325c]">${esc(item.location)} · ${esc(item.model)}</span>
-                        <span class="px-2 py-0.5 rounded-md bg-[#dce8f9] text-[#194280] font-bold">${esc(item.deviceType)}</span>
-                    </div>
-                    <div class="text-slate-600 flex flex-wrap gap-x-3 gap-y-1">
-                        <span>제조사: <strong>${esc(item.maker)}</strong></span>
-                        <span>수량: <strong>${Number(item.qty) || 1}</strong></span>
-                        <span>철거일: ${esc(item.removeDate || '-')}</span>
-                        ${item.mfgDate ? `<span>제조: ${esc(item.mfgDate)}</span>` : ''}
-                        ${item.assetNo ? `<span>자산: ${esc(item.assetNo)}</span>` : ''}
-                    </div>
-                    <div class="flex justify-end gap-1.5 pt-1">
-                        <button type="button" onclick="openDetailModal('${item.id}')" class="px-2.5 py-1 rounded-lg bg-[#eef4fc] text-[#2155A4] font-bold">보기</button>
-                        <button type="button" onclick="openWasteModal('${item.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">수정</button>
-                        <button type="button" onclick="deleteWasteItem('${item.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-semibold">폐기</button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
         function handlePhotoSelected(e) {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
+            const file = e.target.files?.[0]; if (!file) return;
             const reader = new FileReader();
             reader.onload = (ev) => {
                 const img = new Image();
                 img.onload = () => {
-                    const maxW = 800;
-                    const scale = img.width > maxW ? maxW / img.width : 1;
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.round(img.width * scale);
-                    canvas.height = Math.round(img.height * scale);
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    const compressed = canvas.toDataURL('image/jpeg', 0.72);
-                    state.draftPhoto = compressed;
-                    document.getElementById('photo-preview-img').src = compressed;
-                    document.getElementById('photo-preview-info').textContent =
-                        `${canvas.width}x${canvas.height} 압축됨 (${Math.round(compressed.length / 1024)} KB)`;
-                    document.getElementById('photo-preview-box').classList.remove('hidden');
-                    document.getElementById('photo-preview-box').classList.add('flex');
+                    const scale = img.width > 800 ? 800 / img.width : 1;
+                    const canvas = document.createElement('canvas'); canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    wasteDraftPhoto = canvas.toDataURL('image/jpeg', 0.72);
+                    document.getElementById('photo-preview-img').src = wasteDraftPhoto;
+                    document.getElementById('photo-preview-info').textContent = `${canvas.width}x${canvas.height} 압축됨`;
+                    document.getElementById('photo-preview-box').classList.remove('hidden'); document.getElementById('photo-preview-box').classList.add('flex');
                 };
                 img.src = ev.target.result;
             };
             reader.readAsDataURL(file);
         }
-
-        function clearPhotoInput() {
-            state.draftPhoto = '';
-            document.getElementById('form-photo-input').value = '';
-            document.getElementById('photo-preview-box').classList.add('hidden');
-            document.getElementById('photo-preview-box').classList.remove('flex');
-        }
-
+        function clearPhotoInput() { wasteDraftPhoto = ''; document.getElementById('form-photo-input').value = ''; document.getElementById('photo-preview-box').classList.add('hidden'); }
         function openWasteModal(editId = '') {
             clearPhotoInput();
-            const modal = document.getElementById('waste-modal');
             if (editId) {
-                const item = state.waste.find((x) => String(x.id) === String(editId));
-                if (!item) return;
-                document.getElementById('waste-modal-title').textContent = '폐기품 수정';
-                document.getElementById('edit-waste-id').value = item.id;
-                document.getElementById('form-category-group').value = item.categoryGroup || 'pipe';
-                onCategoryGroupChange(item.deviceType);
-                document.getElementById('form-location').value = item.location || '';
-                document.getElementById('form-asset-no').value = item.assetNo || '';
-                document.getElementById('form-model').value = item.model || '';
-                document.getElementById('form-maker').value = item.maker || '';
-                document.getElementById('form-qty').value = item.qty || 1;
-                document.getElementById('form-mfg-date').value = item.mfgDate || '';
-                document.getElementById('form-remove-date').value = item.removeDate || '';
-                if (item.photo) {
-                    state.draftPhoto = item.photo;
-                    document.getElementById('photo-preview-img').src = item.photo;
-                    document.getElementById('photo-preview-info').textContent = '등록된 사진 유지 중';
-                    document.getElementById('photo-preview-box').classList.remove('hidden');
-                    document.getElementById('photo-preview-box').classList.add('flex');
-                }
+                const it = wasteItems.find(x => String(x.id) === String(editId)); if (!it) return;
+                document.getElementById('edit-waste-id').value = it.id; document.getElementById('form-category-group').value = it.categoryGroup;
+                onCategoryGroupChange(it.deviceType); document.getElementById('form-location').value = it.location;
+                document.getElementById('form-asset-no').value = it.assetNo || ''; document.getElementById('form-w-model').value = it.model;
+                document.getElementById('form-w-maker').value = it.maker; document.getElementById('form-qty').value = it.qty || 1;
+                document.getElementById('form-mfg-date').value = it.mfgDate || ''; document.getElementById('form-remove-date').value = it.removeDate || '';
+                if (it.photo) { wasteDraftPhoto = it.photo; document.getElementById('photo-preview-img').src = it.photo; document.getElementById('photo-preview-box').classList.remove('hidden'); document.getElementById('photo-preview-box').classList.add('flex'); }
             } else {
-                document.getElementById('waste-modal-title').textContent = '폐기품 등록';
-                document.getElementById('edit-waste-id').value = '';
-                document.getElementById('waste-form').reset();
-                document.getElementById('form-category-group').value = 'pipe';
-                onCategoryGroupChange();
-                document.getElementById('form-remove-date').value = new Date().toISOString().slice(0, 10);
+                document.getElementById('edit-waste-id').value = ''; document.getElementById('waste-form').reset();
+                document.getElementById('form-category-group').value = 'pipe'; onCategoryGroupChange();
+                document.getElementById('form-remove-date').value = getTodayStr();
             }
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            lucide.createIcons();
+            document.getElementById('waste-modal').classList.remove('hidden'); document.getElementById('waste-modal').classList.add('flex');
         }
-
-        function closeWasteModal() {
-            const modal = document.getElementById('waste-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
+        function closeWasteModal() { document.getElementById('waste-modal').classList.add('hidden'); document.getElementById('waste-modal').classList.remove('flex'); }
         async function handleWasteSubmit(e) {
             e.preventDefault();
             const editId = document.getElementById('edit-waste-id').value;
-            const record = {
-                id: editId || ('W-' + Date.now()),
-                categoryGroup: document.getElementById('form-category-group').value,
-                photo: state.draftPhoto || '',
-                location: document.getElementById('form-location').value.trim(),
-                assetNo: document.getElementById('form-asset-no').value.trim(),
-                model: document.getElementById('form-model').value.trim(),
-                maker: document.getElementById('form-maker').value.trim(),
-                qty: Number(document.getElementById('form-qty').value) || 1,
-                mfgDate: document.getElementById('form-mfg-date').value,
-                removeDate: document.getElementById('form-remove-date').value,
+            const rec = {
+                id: editId || ('W-' + Date.now()), categoryGroup: document.getElementById('form-category-group').value,
+                photo: wasteDraftPhoto, location: document.getElementById('form-location').value.trim(),
+                assetNo: document.getElementById('form-asset-no').value.trim(), model: document.getElementById('form-w-model').value.trim(),
+                maker: document.getElementById('form-w-maker').value.trim(), qty: Number(document.getElementById('form-qty').value) || 1,
+                mfgDate: document.getElementById('form-mfg-date').value, removeDate: document.getElementById('form-remove-date').value,
                 deviceType: document.getElementById('form-device-type').value
             };
-
-            if (editId) {
-                state.waste = state.waste.map((x) => (String(x.id) === String(editId) ? record : x));
-            } else {
-                state.waste.unshift(record);
-            }
-
-            closeWasteModal();
-            renderWasteAll();
-            setSyncStatus('시트에 저장 중...');
-            await postToGas({ action: 'saveWasteAll', items: state.waste });
-            setSyncStatus(`저장 완료 · 총 폐기물 ${state.waste.length}건`);
+            if (editId) wasteItems = wasteItems.map(x => String(x.id) === String(editId) ? rec : x);
+            else wasteItems.unshift(rec);
+            closeWasteModal(); renderWasteAll(); await apiPost({ action: 'saveWasteAll', items: wasteItems }); showToast('폐기물이 저장되었습니다.', 'success');
         }
-
         async function deleteWasteItem(id) {
-            if (!confirm('해당 폐기품 항목을 삭제(폐기)할까요?')) return;
-            state.waste = state.waste.filter((x) => String(x.id) !== String(id));
-            renderWasteAll();
-            await postToGas({ action: 'saveWasteAll', items: state.waste });
+            if (!confirm('폐기 삭제할까요?')) return;
+            wasteItems = wasteItems.filter(x => String(x.id) !== String(id)); renderWasteAll(); await apiPost({ action: 'saveWasteAll', items: wasteItems });
         }
-
-        async function bulkDisposeWaste(group) {
-            const label = group === 'ALL' ? '전체 폐기품' : (group === 'pipe' ? '가스/위생배관 폐기품' : '냉난방기 폐기품');
-            if (!confirm(`${label}을 일괄 폐기하여 목록을 비울까요?`)) return;
-            state.waste = group === 'ALL' ? [] : state.waste.filter((x) => x.categoryGroup !== group);
-            renderWasteAll();
-            await postToGas({ action: 'clearWasteByGroup', group });
+        async function bulkDisposeWaste(g) {
+            if (!confirm('일괄 폐기하여 목록을 비울까요?')) return;
+            wasteItems = g === 'ALL' ? [] : wasteItems.filter(x => x.categoryGroup !== g); renderWasteAll(); await apiPost({ action: 'saveWasteAll', items: wasteItems });
         }
-
-        function openDetailModal(id) {
-            const item = state.waste.find((x) => String(x.id) === String(id));
-            if (!item) return;
-            const body = document.getElementById('detail-modal-body');
-            body.innerHTML = `
-                ${item.photo
-                    ? `<img src="${item.photo}" alt="폐기품 사진" class="w-full max-h-72 object-contain rounded-xl bg-slate-100 border border-slate-200">`
-                    : `<div class="p-4 rounded-xl bg-slate-50 text-center text-slate-400">등록된 사진이 없습니다.</div>`
-                }
-                <div class="grid grid-cols-2 gap-2 pt-2">
-                    <div><span class="text-slate-400">대장구분:</span> <strong>${item.categoryGroup === 'pipe' ? '가스/위생배관' : '냉난방기'}</strong></div>
-                    <div><span class="text-slate-400">기기종류:</span> <strong>${esc(item.deviceType)}</strong></div>
-                    <div><span class="text-slate-400">위치:</span> <strong>${esc(item.location)}</strong></div>
-                    <div><span class="text-slate-400">자산번호:</span> <strong>${esc(item.assetNo || '-')}</strong></div>
-                    <div><span class="text-slate-400">모델명:</span> <strong>${esc(item.model)}</strong></div>
-                    <div><span class="text-slate-400">제조사:</span> <strong>${esc(item.maker)}</strong></div>
-                    <div><span class="text-slate-400">수량:</span> <strong>${Number(item.qty) || 1}</strong></div>
-                    <div><span class="text-slate-400">제조년월:</span> <strong>${esc(item.mfgDate || '-')}</strong></div>
-                    <div class="col-span-2"><span class="text-slate-400">철거일:</span> <strong>${esc(item.removeDate || '-')}</strong></div>
-                </div>
-            `;
-            const modal = document.getElementById('detail-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+        function openWasteDetailModal(id) {
+            const it = wasteItems.find(x => String(x.id) === String(id)); if (!it) return;
+            document.getElementById('waste-detail-body').innerHTML = `${it.photo ? `<img src="${it.photo}" class="w-full max-h-72 object-contain rounded-xl bg-slate-100">` : '<div class="p-4 text-center text-slate-400">사진 없음</div>'}<div class="grid grid-cols-2 gap-2 pt-2"><div>위치: <strong>${escapeHtml(it.location)}</strong></div><div>모델명: <strong>${escapeHtml(it.model)}</strong></div><div>제조사: <strong>${escapeHtml(it.maker)}</strong></div><div>수량: <strong>${it.qty}</strong></div><div>철거일: <strong>${escapeHtml(it.removeDate || '-')}</strong></div><div>기기종류: <strong>${escapeHtml(it.deviceType)}</strong></div></div>`;
+            document.getElementById('waste-detail-modal').classList.remove('hidden'); document.getElementById('waste-detail-modal').classList.add('flex');
         }
-
-        function closeDetailModal() {
-            const modal = document.getElementById('detail-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function openExportModal() {
-            const modal = document.getElementById('export-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeExportModal() {
-            const modal = document.getElementById('export-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
+        function closeWasteDetailModal() { document.getElementById('waste-detail-modal').classList.add('hidden'); document.getElementById('waste-detail-modal').classList.remove('flex'); }
+        function openWasteExportModal() { document.getElementById('waste-export-modal').classList.remove('hidden'); document.getElementById('waste-export-modal').classList.add('flex'); }
+        function closeWasteExportModal() { document.getElementById('waste-export-modal').classList.add('hidden'); document.getElementById('waste-export-modal').classList.remove('flex'); }
         function exportWasteExcel(scope) {
-            const target = scope === 'ALL' ? state.waste : state.waste.filter((x) => x.categoryGroup === scope);
-            const rows = target.map((x) => ({
-                '사진': x.photo ? '등록됨' : '미등록',
-                '모델명': x.model || '',
-                '제품명': x.deviceType || '',
-                '제조사': x.maker || '',
-                '수량': Number(x.qty) || 1
-            }));
-            const ws = XLSX.utils.json_to_sheet(rows);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, '폐기물대장');
-            XLSX.writeFile(wb, `폐기물_관리대장_${scope}_${new Date().toISOString().slice(0, 10)}.xlsx`);
-            closeExportModal();
+            const target = scope === 'ALL' ? wasteItems : wasteItems.filter(x => x.categoryGroup === scope);
+            const rows = target.map(x => ({ '사진': x.photo ? '등록됨' : '미등록', '모델명': x.model || '', '제품명': x.deviceType || '', '제조사': x.maker || '', '수량': Number(x.qty) || 1 }));
+            const ws = XLSX.utils.json_to_sheet(rows); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '폐기물대장');
+            XLSX.writeFile(wb, `폐기물_관리대장_${scope}_${getTodayStr()}.xlsx`); closeWasteExportModal();
         }
 
-        function esc(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+        function showToast(msg, type = 'info') {
+            const el = document.createElement('div');
+            el.className = `${type === 'error' ? 'bg-rose-600' : 'bg-[#2155A4]'} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold`;
+            el.textContent = msg; document.getElementById('toast-container').appendChild(el);
+            setTimeout(() => el.remove(), 2500);
         }
 
         function renderAll() {
-            populateFilterOptions();
-            renderWasteAll();
-            if (state.mainModule !== 'waste') renderSheetModule();
-            lucide.createIcons();
+            syncCollapseUI(); renderBuildingTabs(); updateStats(); renderGasMainSection(); renderLedger(); renderRemovedLedger(); renderErrorCodes(); lucide.createIcons();
         }
 
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js').catch(() => {});
-            });
+            window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
         }
 
-        document.addEventListener('DOMContentLoaded', () => {
-            populateFilterOptions();
-            renderWasteAll();
-            lucide.createIcons();
-            syncFromSheet();
-        });
+        window.onload = async function () {
+            loadLocalForMode('heater'); loadLocalForMode('aircon');
+            syncHeaderAndFormMode(); renderFilterBar(); renderTableHeaders(); renderAll();
+            await syncFromGoogleSheet(false, 'heater');
+            await syncFromGoogleSheet(false, 'aircon');
+            await syncWasteFromSheet(false);
+            startAutoRefreshLoop();
+        };
     </script>
 </body>
 </html>
