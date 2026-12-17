@@ -1430,13 +1430,13 @@
         let wasteItems = [], wasteCollapsed = { pipe: false, hvac: false }, wasteDraftPhoto = '', wastePhotoRemoved = false;
 
         async function syncWasteFromSheet(notify = false) {
-            setSyncStatus('syncing', '동기화 중...');
+            setSyncStatus('syncing', '폐기물 동기화 중...');
             try {
                 const res = await apiGet({ action: 'loadState', mode: 'waste' });
                 if (res && res.ok) {
                     wasteItems = Array.isArray(res.waste) ? res.waste.map(x => ({ ...x, photo: x.photoUrl || x.photo || '' })) : [];
                     renderWasteAll();
-                    setSyncStatus('ok', `폐기물 동기화 (${wasteItems.length}건)`);
+                    setSyncStatus('ok', `동기화 완료 (${wasteItems.length}건)`);
                     if (notify) showToast('폐기물 목록을 불러왔습니다.', 'success');
                 }
             } catch (e) { setSyncStatus('error', '동기화 실패'); }
