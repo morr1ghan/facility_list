@@ -294,7 +294,7 @@
             <div class="p-3.5 sm:px-6 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#e6effb]">
                 <div>
                     <h2 id="error-section-title" class="text-sm sm:text-base font-bold text-slate-900">가스온풍기 모델별 에러코드 조회</h2>
-                    <p class="text-xs text-slate-500">제조사·코드·증상으로 현장 응급 조치를 검색하세요</p>
+                    <p class="text-xs text-slate-500">제조사·코드·증상으로 현장 응급 조치를 검색하고 추가/수정하세요</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <select id="filter-brand" onchange="renderErrorCodes()" class="bg-white border border-slate-200 text-slate-700 font-semibold rounded-xl px-3 py-2">
@@ -303,6 +303,10 @@
                         <option value="삼성">삼성</option><option value="LG">LG</option><option value="캐리어">캐리어</option><option value="위니아">위니아</option><option value="기타/공통">기타/공통</option>
                     </select>
                     <input type="text" id="search-error" oninput="debouncedRenderErrorCodes()" placeholder="코드 또는 증상 검색..." class="bg-white border border-slate-200 text-slate-800 rounded-xl px-3 py-2">
+                    <button type="button" onclick="openErrorCodeModal()" class="px-3 py-2 rounded-xl text-xs font-bold bg-[#2155A4] hover:bg-[#194280] text-white inline-flex items-center gap-1 shrink-0 transition-colors">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>에러코드 추가</span>
+                    </button>
                 </div>
             </div>
             <div id="error-code-grid" class="p-3.5 sm:p-6 grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5"></div>
@@ -415,12 +419,12 @@
         </section>
     </main>
 
-    <!-- [모달 1~5] 기기 등록/수정, 건물관리, 엑셀가져오기, 양식내보내기, 철거사유 -->
-    <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto" onclick="handleModalBackdropClick(event, 'item-modal', closeItemModal)">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl overflow-hidden my-auto">
+    <!-- [모달 1~6] 기기 등록/수정, 건물관리, 엑셀가져오기, 양식내보내기, 철거사유, 에러코드 추가/수정 -->
+    <div id="item-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[90vh] overflow-y-auto my-auto">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
                 <h3 id="item-modal-title" class="text-base font-bold text-slate-900">신규설치</h3>
-                <button onclick="closeItemModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <button type="button" onclick="closeItemModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <form id="item-form" onsubmit="handleItemSubmit(event)" class="p-4 sm:p-6 space-y-4">
                 <input type="hidden" id="edit-item-id">
@@ -554,6 +558,54 @@
                 <div class="pt-2 border-t border-slate-100 flex justify-end gap-2">
                     <button type="button" onclick="closeRemoveModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">취소</button>
                     <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white">철거 확인</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="error-code-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] overflow-y-auto my-auto">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#edf3fc]">
+                <h3 id="error-code-modal-title" class="text-base font-bold text-slate-900">에러코드 추가</h3>
+                <button type="button" onclick="closeErrorCodeModal()" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="error-code-form" onsubmit="handleErrorCodeSubmit(event)" class="p-4 sm:p-6 space-y-4 text-xs">
+                <input type="hidden" id="edit-error-group-id">
+                <input type="hidden" id="edit-error-code-idx">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold mb-1">제조사 *</label>
+                        <select id="form-err-brand" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2 font-semibold">
+                            <option value="귀뚜라미">귀뚜라미</option>
+                            <option value="경동나비엔">경동나비엔</option>
+                            <option value="린나이">린나이</option>
+                            <option value="삼성">삼성</option>
+                            <option value="LG">LG</option>
+                            <option value="캐리어">캐리어</option>
+                            <option value="위니아">위니아</option>
+                            <option value="기타/공통">기타/공통</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold mb-1">대상 모델/분류 *</label>
+                        <input type="text" id="form-err-models" required placeholder="예: RHF-1002F / 가스온풍기" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold mb-1">에러코드 *</label>
+                    <input type="text" id="form-err-code" required placeholder="예: E1 / 11" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2 font-bold">
+                </div>
+                <div>
+                    <label class="block font-semibold mb-1">현장 증상 요약 *</label>
+                    <input type="text" id="form-err-symptom" required placeholder="예: 점화 불량 또는 가스 공급 차단" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2">
+                </div>
+                <div>
+                    <label class="block font-semibold mb-1">조치 방법 *</label>
+                    <textarea id="form-err-action" required rows="4" placeholder="1. 중간밸브 개방 확인&#10;2. 전원 리셋 후 재점화" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2 resize-y"></textarea>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeErrorCodeModal()" class="px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100">취소</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl font-bold bg-[#2155A4] hover:bg-[#194280] text-white">저장하기</button>
                 </div>
             </form>
         </div>
@@ -803,7 +855,7 @@
             dot.className = 'w-1.5 h-1.5 rounded-full ' + (status === 'ok' ? 'bg-emerald-400' : status === 'syncing' ? 'bg-amber-300 animate-pulse' : 'bg-rose-400');
         }
         function isUserEditingNow() {
-            for (const mid of ['item-modal', 'building-modal', 'excel-import-modal', 'export-modal', 'remove-modal', 'waste-modal']) {
+            for (const mid of ['item-modal', 'building-modal', 'excel-import-modal', 'export-modal', 'remove-modal', 'waste-modal', 'error-code-modal']) {
                 const el = document.getElementById(mid);
                 if (el && !el.classList.contains('hidden')) return true;
             }
@@ -1126,7 +1178,9 @@
                 const chk = rt().selectedIds.has(it.id);
                 const locPrimary = isAc ? (it.room || '-') : (it.floor || '-');
                 const locSecondary = isAc ? (it.roomName || it.floor || '-') : (it.room || '-');
-                const noteDisplay = isAc ? (it.note || '-') : ([it.note1, it.note2, it.note].filter(Boolean).join(' / ') || '-');
+                const noteDisplay = isAc
+                    ? (it.note || '-')
+                    : ([...new Set([it.note1 || it.note, it.note2].filter(Boolean))].join(' / ') || '-');
                 return `<tr class="hover:bg-[#edf3fc]/80 ${chk ? 'bg-[#e3edfb]/70' : ''}">
                     <td class="py-2.5 px-2 text-center"><input type="checkbox" ${chk ? 'checked' : ''} onchange="toggleSelectItem('${it.id}', this.checked)" class="w-4 h-4 rounded"></td>
                     <td class="py-2.5 px-2"><span class="inline-block truncate px-2 py-0.5 rounded-lg bg-[#dce8f9] text-[#194280] text-[11px] font-bold">${escapeHtml(it.building)}</span></td>
@@ -1146,7 +1200,9 @@
                 const chk = rt().selectedIds.has(it.id);
                 const locPrimary = isAc ? (it.room || '-') : (it.floor || '-');
                 const locSecondary = isAc ? (it.roomName || it.floor || '-') : (it.room || '-');
-                const noteDisplay = isAc ? (it.note || '-') : ([it.note1, it.note2, it.note].filter(Boolean).join(' / ') || '-');
+                const noteDisplay = isAc
+                    ? (it.note || '-')
+                    : ([...new Set([it.note1 || it.note, it.note2].filter(Boolean))].join(' / ') || '-');
                 const typeLine = isAc && (it.category || it.mode)
                     ? `<div class="text-[11px] text-slate-500">구분/형식: <strong class="text-slate-700">${escapeHtml([it.category, it.mode].filter(Boolean).join(' · '))}</strong></div>`
                     : '';
@@ -1251,7 +1307,123 @@
         function renderErrorCodes() {
             const brand = document.getElementById('filter-brand').value, q = document.getElementById('search-error').value.trim().toLowerCase();
             const groups = (st().errorCodes || []).filter(g => (brand === 'ALL' || g.brand === brand) && (!q || JSON.stringify(g).toLowerCase().includes(q)));
-            document.getElementById('error-code-grid').innerHTML = groups.map(g => `<div class="border border-slate-200 rounded-2xl bg-white overflow-hidden"><div class="px-4 py-3 bg-[#edf3fc] border-b border-slate-100 flex items-center gap-2"><span class="px-2 py-0.5 rounded-md bg-[#2155A4] text-white text-[11px] font-bold">${escapeHtml(g.brand)}</span><h4 class="text-sm font-extrabold">${escapeHtml(g.models)}</h4></div><div class="p-4 space-y-2.5">${(g.codes || []).map(c => `<div class="p-3 rounded-xl bg-[#edf3fc]/70"><div class="flex items-center gap-2 mb-1"><span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-extrabold">${escapeHtml(c.code)}</span><span class="text-xs font-bold">${escapeHtml(c.symptom)}</span></div><div class="text-xs text-slate-600 whitespace-pre-line">${escapeHtml(c.action)}</div></div>`).join('')}</div></div>`).join('');
+            document.getElementById('error-code-grid').innerHTML = groups.length ? groups.map(g => `
+                <div class="border border-slate-200 rounded-2xl bg-white overflow-hidden">
+                    <div class="px-4 py-3 bg-[#edf3fc] border-b border-slate-100 flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="px-2 py-0.5 rounded-md bg-[#2155A4] text-white text-[11px] font-bold shrink-0">${escapeHtml(g.brand)}</span>
+                            <h4 class="text-sm font-extrabold truncate">${escapeHtml(g.models)}</h4>
+                        </div>
+                        <button type="button" onclick="openErrorCodeModal('${escapeHtml(g.id)}')" class="px-2 py-1 rounded-lg bg-white border border-[#c8daf3] text-[#2155A4] text-[11px] font-bold shrink-0">+ 코드 추가</button>
+                    </div>
+                    <div class="p-4 space-y-2.5">
+                        ${(g.codes || []).map((c, idx) => `
+                            <div class="p-3 rounded-xl bg-[#edf3fc]/70 space-y-1.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-extrabold">${escapeHtml(c.code)}</span>
+                                        <span class="text-xs font-bold text-slate-800">${escapeHtml(c.symptom)}</span>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button type="button" onclick="openErrorCodeModal('${escapeHtml(g.id)}', ${idx})" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[#2155A4] text-[11px] font-semibold">수정</button>
+                                        <button type="button" onclick="deleteErrorCode('${escapeHtml(g.id)}', ${idx})" class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 text-[11px] font-semibold">삭제</button>
+                                    </div>
+                                </div>
+                                <div class="text-xs text-slate-600 whitespace-pre-line">${escapeHtml(c.action)}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('') : '<div class="col-span-full py-8 text-center text-xs text-slate-400">등록된 에러코드가 없습니다. 상단 [에러코드 추가] 버튼으로 등록하세요.</div>';
+        }
+        function openErrorCodeModal(groupId = '', codeIdx = null) {
+            document.getElementById('error-code-form').reset();
+            document.getElementById('edit-error-group-id').value = groupId;
+            document.getElementById('edit-error-code-idx').value = codeIdx === null ? '' : String(codeIdx);
+
+            const isEdit = Boolean(groupId) && codeIdx !== null;
+            document.getElementById('error-code-modal-title').textContent = isEdit ? '에러코드 수정' : '에러코드 추가';
+
+            if (groupId) {
+                const g = (st().errorCodes || []).find(x => x.id === groupId);
+                if (g) {
+                    document.getElementById('form-err-brand').value = g.brand || '기타/공통';
+                    document.getElementById('form-err-models').value = g.models || '';
+                    if (isEdit && g.codes?.[codeIdx]) {
+                        const c = g.codes[codeIdx];
+                        document.getElementById('form-err-code').value = c.code || '';
+                        document.getElementById('form-err-symptom').value = c.symptom || '';
+                        document.getElementById('form-err-action').value = c.action || '';
+                    }
+                }
+            }
+            const modal = document.getElementById('error-code-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+        function closeErrorCodeModal() {
+            const modal = document.getElementById('error-code-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        function handleErrorCodeSubmit(e) {
+            e.preventDefault();
+            const groupId = document.getElementById('edit-error-group-id').value;
+            const codeIdxStr = document.getElementById('edit-error-code-idx').value;
+            const brand = document.getElementById('form-err-brand').value;
+            const models = document.getElementById('form-err-models').value.trim();
+            const codeObj = {
+                code: document.getElementById('form-err-code').value.trim(),
+                symptom: document.getElementById('form-err-symptom').value.trim(),
+                action: document.getElementById('form-err-action').value.trim()
+            };
+
+            if (!Array.isArray(st().errorCodes)) st().errorCodes = [];
+
+            if (groupId && codeIdxStr !== '') {
+                const g = st().errorCodes.find(x => x.id === groupId);
+                if (g && g.codes?.[Number(codeIdxStr)]) {
+                    g.brand = brand;
+                    g.models = models;
+                    g.codes[Number(codeIdxStr)] = codeObj;
+                }
+            } else if (groupId) {
+                const g = st().errorCodes.find(x => x.id === groupId);
+                if (g) {
+                    g.brand = brand;
+                    g.models = models;
+                    if (!Array.isArray(g.codes)) g.codes = [];
+                    g.codes.push(codeObj);
+                }
+            } else {
+                const existing = st().errorCodes.find(x => x.brand === brand && x.models === models);
+                if (existing) {
+                    if (!Array.isArray(existing.codes)) existing.codes = [];
+                    existing.codes.push(codeObj);
+                } else {
+                    st().errorCodes.push({ id: `err_${Date.now()}`, brand, models, codes: [codeObj] });
+                }
+            }
+
+            saveState();
+            closeErrorCodeModal();
+            renderErrorCodes();
+            lucide.createIcons();
+            showToast('에러코드가 저장되었습니다.', 'success');
+        }
+        function deleteErrorCode(groupId, codeIdx) {
+            if (!confirm('이 에러코드를 삭제할까요?')) return;
+            const g = (st().errorCodes || []).find(x => x.id === groupId);
+            if (!g || !Array.isArray(g.codes)) return;
+            g.codes.splice(codeIdx, 1);
+            if (g.codes.length === 0) {
+                st().errorCodes = st().errorCodes.filter(x => x.id !== groupId);
+            }
+            saveState();
+            renderErrorCodes();
+            lucide.createIcons();
+            showToast('에러코드가 삭제되었습니다.', 'info');
         }
 
         function populateFormDropdowns(currentItem = null) {
@@ -1281,7 +1453,6 @@
             box.innerHTML = list.map(([m, cnt]) => `<button type="button" onmousedown="document.getElementById('form-model').value='${escapeHtml(m)}';document.getElementById('model-autocomplete-list').classList.add('hidden')" class="w-full px-3 py-2 text-left hover:bg-[#eef4fc] flex justify-between text-xs"><span class="font-bold">${escapeHtml(m)}</span><span class="text-slate-500">${cnt}대</span></button>`).join('');
             box.classList.remove('hidden');
         }
-        function handleModalBackdropClick(e, id, fn) { if (e.target.id === id) fn(); }
         function onMakerSelectChange() {
             const sel = document.getElementById('form-maker-select'), inp = document.getElementById('form-maker');
             inp.classList.toggle('hidden', sel.value !== DIRECT_INPUT_VAL);
