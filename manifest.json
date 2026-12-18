@@ -1,19 +1,15 @@
 {
   "name": "시설대장",
   "short_name": "시설대장",
-  "description": "가스온풍기, 에어컨 및 폐기물 관리대장",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "./index.html",
   "display": "standalone",
-  "orientation": "portrait-primary",
   "background_color": "#ffffff",
   "theme_color": "#2155A4",
   "icons": [
     {
       "src": "./icon.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/png"
     },
     {
       "src": "./icon-maskable.png",
