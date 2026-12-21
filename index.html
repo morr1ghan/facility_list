@@ -385,7 +385,7 @@
                     <colgroup><col class="w-[12%]"><col class="w-[14%]"><col class="w-[22%]"><col class="w-[13%]"><col class="w-[23%]"><col class="w-[16%]"></colgroup>
                     <thead>
                         <tr class="bg-[#dce8f9] border-b border-[#b9d0ef] text-xs font-bold text-[#194280]">
-                            <th class="py-3 px-3">기존 건물</th><th class="py-3 px-3">층/호실</th><th class="py-3 px-3">제조사/모델</th><th class="py-3 px-3">철거일자</th><th class="py-3 px-3">사유</th><th class="py-3 px-3 text-right">관리</th>
+                            <th class="py-3 px-3">기존 건물</th><th class="py-3 px-3">호실/호실명</th><th class="py-3 px-3">제조사/모델</th><th class="py-3 px-3">철거일자</th><th class="py-3 px-3">사유</th><th class="py-3 px-3 text-right">관리</th>
                         </tr>
                     </thead>
                     <tbody id="removed-table-body" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -536,8 +536,8 @@
                 <input type="hidden" id="edit-item-id">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div><label class="block text-xs font-semibold mb-1">건물명 *</label><select id="form-building" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></select></div>
-                    <div><label id="label-floor-or-roomname" class="block text-xs font-semibold mb-1">층 *</label><input type="text" id="form-floor" required placeholder="예: 2층" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
-                    <div><label class="block text-xs font-semibold mb-1">호실 *</label><input type="text" id="form-room" required placeholder="예: 201호" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label id="label-floor-or-roomname" class="block text-xs font-semibold mb-1">호실 *</label><input type="text" id="form-floor" required placeholder="예: 201호" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label id="label-room-or-roomname" class="block text-xs font-semibold mb-1">호실명 *</label><input type="text" id="form-room" required placeholder="예: 강의실" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div id="aircon-type-fields" class="hidden grid-cols-1 sm:grid-cols-2 gap-3">
                     <div><label class="block text-xs font-semibold mb-1">구분</label><select id="form-category" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"><option value="벽걸이">벽걸이</option><option value="스탠드">스탠드</option><option value="1way">1way</option><option value="2way">2way</option><option value="4way">4way</option></select></div>
@@ -612,7 +612,7 @@
                     <div class="flex items-center justify-between"><span class="font-bold text-slate-800">인식 결과 미리보기</span><span id="excel-preview-count" class="font-bold text-[#2155A4]">0건</span></div>
                     <div class="max-h-40 overflow-auto border border-slate-200 rounded-xl">
                         <table class="w-full text-left border-collapse whitespace-nowrap">
-                            <thead class="bg-[#edf3fc] border-b border-slate-200"><tr><th class="py-2 px-3">건물</th><th class="py-2 px-3">층/호실명</th><th class="py-2 px-3">호실</th><th class="py-2 px-3">제조사</th><th class="py-2 px-3">모델명</th><th class="py-2 px-3">상태</th><th class="py-2 px-3">최근점검일</th></tr></thead>
+                            <thead class="bg-[#edf3fc] border-b border-slate-200"><tr><th class="py-2 px-3">건물</th><th class="py-2 px-3">호실</th><th class="py-2 px-3">호실명</th><th class="py-2 px-3">제조사</th><th class="py-2 px-3">모델명</th><th class="py-2 px-3">상태</th><th class="py-2 px-3">최근점검일</th></tr></thead>
                             <tbody id="excel-preview-tbody" class="divide-y divide-slate-100"></tbody>
                         </table>
                     </div>
@@ -827,6 +827,37 @@
         const FIXED_BUILDING_GROUPS = ['600관', '700관', '800관', '900관', '기타'];
         const DIRECT_INPUT_VAL = '__DIRECT__';
 
+        const EXCEL_FIXED_WIDTHS = {
+            heater: {
+                building: 8,
+                floor: 9,
+                room: 20,
+                maker: 8,
+                model: 14,
+                status: 9,
+                installDate: 12,
+                recentCheck: 12,
+                note1: 25,
+                note2: 15
+            },
+            aircon: {
+                building: 8,
+                room: 9,
+                roomName: 20,
+                category: 8,
+                mode: 9,
+                maker: 8,
+                model: 15,
+                mfgDate: 11,
+                capacity: 13.5,
+                voltage: 11,
+                refrigerant: 9,
+                status: 9,
+                recentCheck: 13,
+                note: 30
+            }
+        };
+
         function getUnifiedCheckDate(it) {
             return String(it?.recentCheck || it?.lastCheck || '').trim();
         }
@@ -836,9 +867,9 @@
                 key: 'heater', label: '가스온풍기', title: '가스온풍기 관리대장',
                 storageKey: 'heater_ledger_v2_gsheet', listKey: 'heaters', removedKey: 'removedHeaters', hasAcType: false,
                 defaultMakers: ['린나이', '귀뚜라미', '경동나비엔', '삼성', 'LG', '캐리어'],
-                guideText: '열 순서: 건물명, 층, 호실, 제조사, 모델명, 상태, 설치일자, 최근점검일, 비고, 비고(추가)',
+                guideText: '열 순서: 건물명, 호실, 호실명, 제조사, 모델명, 상태, 설치일자, 최근점검일, 비고, 비고(추가)',
                 columns: [
-                    { key: 'building', label: '건물명' }, { key: 'floor', label: '층' }, { key: 'room', label: '호실' },
+                    { key: 'building', label: '건물명' }, { key: 'floor', label: '호실' }, { key: 'room', label: '호실명' },
                     { key: 'maker', label: '제조사' }, { key: 'model', label: '모델명' }, { key: 'status', label: '상태' },
                     { key: 'installDate', label: '설치일자' }, { key: 'recentCheck', label: '최근점검일' },
                     { key: 'note1', label: '비고' }, { key: 'note2', label: '비고(추가)' }
@@ -1224,7 +1255,7 @@
                 : '<col class="w-[4%]"><col class="w-[8%]"><col class="w-[11%]"><col class="w-[16%]"><col class="w-[10%]"><col class="w-[9%]"><col class="w-[10%]"><col class="w-[22%]"><col class="w-[10%]">';
             document.getElementById('ledger-thead-row').innerHTML = [
                 '<th class="py-2.5 px-2 text-center">선택</th><th class="py-2.5 px-2">건물명</th>',
-                cfg().hasAcType ? '<th class="py-2.5 px-2">호실 / 호실명</th><th class="py-2.5 px-2">구분 / 형식</th>' : '<th class="py-2.5 px-2">층 / 호실</th>',
+                cfg().hasAcType ? '<th class="py-2.5 px-2">호실 / 호실명</th><th class="py-2.5 px-2">구분 / 형식</th>' : '<th class="py-2.5 px-2">호실 / 호실명</th>',
                 '<th class="py-2.5 px-2">제조사 및 모델명</th>',
                 cfg().hasAcType ? '<th class="py-2.5 px-2">제원(정격능력 / 전압 / 냉매 / 제조년월)</th>' : '<th class="py-2.5 px-2">설치일자</th>',
                 '<th class="py-2.5 px-2">상태</th><th class="py-2.5 px-2">최근점검일</th><th class="py-2.5 px-2">비고</th><th class="py-2.5 px-2 text-right">관리</th>'
@@ -1593,8 +1624,10 @@
         function openItemModal(id = null) {
             const isAc = cfg().hasAcType;
             document.getElementById('item-modal-title').textContent = id ? '기기 상세수정' : '신규설치';
-            document.getElementById('label-floor-or-roomname').textContent = isAc ? '호실명 *' : '층 *';
-            document.getElementById('form-floor').placeholder = isAc ? '예: 회의실' : '예: 2층';
+            document.getElementById('label-floor-or-roomname').textContent = isAc ? '호실명 *' : '호실 *';
+            document.getElementById('form-floor').placeholder = isAc ? '예: 회의실' : '예: 201호';
+            document.getElementById('label-room-or-roomname').textContent = isAc ? '호실 *' : '호실명 *';
+            document.getElementById('form-room').placeholder = isAc ? '예: 201호' : '예: 강의실';
             document.getElementById('aircon-type-fields').classList.toggle('hidden', !isAc); document.getElementById('aircon-type-fields').classList.toggle('grid', isAc);
             document.getElementById('heater-spec-fields').classList.toggle('hidden', isAc); document.getElementById('heater-spec-fields').classList.toggle('grid', !isAc);
             document.getElementById('aircon-spec-fields').classList.toggle('hidden', !isAc); document.getElementById('aircon-spec-fields').classList.toggle('grid', isAc);
@@ -1683,7 +1716,9 @@
                     const checkVal = String(r['최근점검일'] || r['점검일'] || '').trim();
                     const noteVal = String(r['비고 및 특이사항'] || r['비고'] || '').trim();
                     return {
-                        building: r['건물명'] || '608관', floor: r['층'] || r['호실명'] || '', room: r['호실'] || '',
+                        building: r['건물명'] || '608관',
+                        floor: activeMode === 'heater' ? (r['호실'] || r['층'] || '') : (r['층'] || r['호실명'] || ''),
+                        room: activeMode === 'heater' ? (r['호실명'] || r['호실'] || '') : (r['호실'] || ''),
                         roomName: r['호실명'] || '', category: r['구분'] || '', mode: r['형식'] || '',
                         maker: r['제조사'] || '', model: r['모델명'] || '', mfgDate: r['제조년월'] || '',
                         capacity: r['정격능력'] || '', voltage: r['전압'] || '', refrigerant: r['냉매'] || '',
@@ -1706,7 +1741,7 @@
         function downloadExcelTemplate() {
             const ws = XLSX.utils.json_to_sheet([activeMode === 'aircon'
                 ? { 건물명: '801관', 호실: '2101호', 호실명: '강의실', 구분: '4way', 형식: '냉난방', 제조사: '삼성', 모델명: 'AC072RN4DKH', 상태: '정상', 최근점검일: '' }
-                : { 건물명: '801관', 층: '1층', 호실: '101호', 제조사: '린나이', 모델명: 'RGH-300', 상태: '정상', 설치일자: '', 최근점검일: '', 비고: '', '비고(추가)': '' }
+                : { 건물명: '801관', 호실: '101호', 호실명: '강의실', 제조사: '린나이', 모델명: 'RGH-300', 상태: '정상', 설치일자: '', 최근점검일: '', 비고: '', '비고(추가)': '' }
             ]);
             const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '목록'); XLSX.writeFile(wb, `${cfg().label}_양식.xlsx`);
         }
@@ -1769,17 +1804,17 @@
                 views: [{ state: 'frozen', ySplit: 1 }]
             });
 
-            // 1행: 목록(맑은 고딕 14 굵게, 엑셀 녹색 강조6 40% 더 밝게)
+            // 1행: 목록(맑은 고딕 14 굵게, #C6E0B4, 셀에 맞춤)
             const headerRow = ws.addRow(cols.map(c => c.label));
             headerRow.height = 26.25;
             headerRow.eachCell((cell) => {
                 cell.font = { name: '맑은 고딕', size: 14, bold: true, color: { argb: 'FF000000' } };
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFC6E0B4' } };
-                cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: false, shrinkToFit: true };
                 cell.border = thinBorder;
             });
 
-            // 데이터 행(맑은 고딕 11 일반, 모두 테두리)
+            // 데이터 행(맑은 고딕 11 일반, 모두 테두리, 셀에 맞춤)
             const rowsData = list.map(it => cols.map(c => getExportCellValue(it, c.key)));
             rowsData.forEach((vals) => {
                 const row = ws.addRow(vals);
@@ -1790,22 +1825,28 @@
                     cell.alignment = {
                         vertical: 'middle',
                         horizontal: ['building', 'floor', 'status', 'installDate', 'recentCheck', 'lastCheck', 'category', 'mode'].includes(colKey) ? 'center' : 'left',
-                        wrapText: false
+                        wrapText: false,
+                        shrinkToFit: true
                     };
                     cell.border = thinBorder;
                 });
             });
 
-            // 열너비: 행에 가장 긴 텍스트가 잘리지 않을 길이(여백 + 상한)
+            // 열 너비 지정 (에어컨/가스온풍기 고정 너비)
+            const fixedMap = EXCEL_FIXED_WIDTHS[activeMode] || {};
             cols.forEach((c, idx) => {
-                const headerUnits = calcExcelTextWidth(c.label) * (14 / 11) + 4;
-                let maxDataUnits = 0;
-                for (let r = 0; r < rowsData.length; r++) {
-                    const u = calcExcelTextWidth(rowsData[r][idx]);
-                    if (u > maxDataUnits) maxDataUnits = u;
+                const fixedW = fixedMap[c.key];
+                if (typeof fixedW === 'number') {
+                    ws.getColumn(idx + 1).width = fixedW;
+                } else {
+                    const headerUnits = calcExcelTextWidth(c.label) * (14 / 11) + 4;
+                    let maxDataUnits = 0;
+                    for (let r = 0; r < rowsData.length; r++) {
+                        const u = calcExcelTextWidth(rowsData[r][idx]);
+                        if (u > maxDataUnits) maxDataUnits = u;
+                    }
+                    ws.getColumn(idx + 1).width = Math.min(60, Math.max(10, Math.ceil(Math.max(headerUnits, maxDataUnits + 3.5))));
                 }
-                const width = Math.min(60, Math.max(10, Math.ceil(Math.max(headerUnits, maxDataUnits + 3.5))));
-                ws.getColumn(idx + 1).width = width;
             });
 
             ws.autoFilter = {
@@ -2024,7 +2065,7 @@
             headerRow.eachCell((cell) => {
                 cell.font = { name: '맑은 고딕', size: 14, bold: true, color: { argb: 'FF000000' } };
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFC6E0B4' } };
-                cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: false, shrinkToFit: true };
                 cell.border = thinBorder;
             });
 
@@ -2033,7 +2074,7 @@
                 row.height = 15.75;
                 row.eachCell((cell, colNumber) => {
                     cell.font = { name: '맑은 고딕', size: 11, bold: false, color: { argb: 'FF000000' } };
-                    cell.alignment = { vertical: 'middle', horizontal: (colNumber === 1 || colNumber === 5) ? 'center' : 'left' };
+                    cell.alignment = { vertical: 'middle', horizontal: (colNumber === 1 || colNumber === 5) ? 'center' : 'left', wrapText: false, shrinkToFit: true };
                     cell.border = thinBorder;
                 });
             });
