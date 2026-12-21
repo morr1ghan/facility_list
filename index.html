@@ -13,6 +13,7 @@
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
     <script>
         tailwind.config = {
             theme: { extend: { fontFamily: { sans: ['Pretendard', 'sans-serif'] } } }
@@ -555,10 +556,9 @@
                     </div>
                     <div><label class="block text-xs font-semibold mb-1">상태 *</label><select id="form-status" required class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"><option value="정상">정상</option><option value="점검필요">점검필요</option><option value="고장">고장</option></select></div>
                 </div>
-                <div id="heater-spec-fields" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div id="heater-spec-fields" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div><label class="block text-xs font-semibold mb-1">설치일자</label><input type="text" id="form-h-install" placeholder="예: 2022.10" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
-                    <div><label class="block text-xs font-semibold mb-1">최근점검일</label><input type="text" id="form-h-recent-check" placeholder="26.11.20" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
-                    <div><label class="block text-xs font-semibold mb-1">점검일</label><input type="text" id="form-h-check" placeholder="26.11.25" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block text-xs font-semibold mb-1">최근점검일</label><input type="text" id="form-h-recent-check" placeholder="예: 26.11.25" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
                     <div><label class="block text-xs font-semibold mb-1">추가 비고</label><input type="text" id="form-h-note2" placeholder="추가 비고란" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div id="aircon-spec-fields" class="hidden grid-cols-2 sm:grid-cols-5 gap-3">
@@ -566,7 +566,7 @@
                     <div><label class="block text-xs font-semibold mb-1">전압</label><select id="form-ac-volt" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></select></div>
                     <div><label class="block text-xs font-semibold mb-1">냉매</label><select id="form-ac-ref" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></select></div>
                     <div><label class="block text-xs font-semibold mb-1">제조년월</label><input type="text" id="form-ac-mfg" placeholder="예: 2023.05" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
-                    <div><label class="block text-xs font-semibold mb-1">점검일</label><input type="text" id="form-ac-check" placeholder="26.11.25" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
+                    <div><label class="block text-xs font-semibold mb-1">최근점검일</label><input type="text" id="form-ac-check" placeholder="26.11.25" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
                 </div>
                 <div><label id="label-note" class="block text-xs font-semibold mb-1">비고</label><input type="text" id="form-note" class="w-full bg-[#edf3fc] border border-slate-200 rounded-xl px-3 py-2"></div>
                 <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
@@ -612,7 +612,7 @@
                     <div class="flex items-center justify-between"><span class="font-bold text-slate-800">인식 결과 미리보기</span><span id="excel-preview-count" class="font-bold text-[#2155A4]">0건</span></div>
                     <div class="max-h-40 overflow-auto border border-slate-200 rounded-xl">
                         <table class="w-full text-left border-collapse whitespace-nowrap">
-                            <thead class="bg-[#edf3fc] border-b border-slate-200"><tr><th class="py-2 px-3">건물</th><th class="py-2 px-3">층/호실명</th><th class="py-2 px-3">호실</th><th class="py-2 px-3">제조사</th><th class="py-2 px-3">모델명</th><th class="py-2 px-3">상태</th><th class="py-2 px-3">점검일</th></tr></thead>
+                            <thead class="bg-[#edf3fc] border-b border-slate-200"><tr><th class="py-2 px-3">건물</th><th class="py-2 px-3">층/호실명</th><th class="py-2 px-3">호실</th><th class="py-2 px-3">제조사</th><th class="py-2 px-3">모델명</th><th class="py-2 px-3">상태</th><th class="py-2 px-3">최근점검일</th></tr></thead>
                             <tbody id="excel-preview-tbody" class="divide-y divide-slate-100"></tbody>
                         </table>
                     </div>
@@ -827,17 +827,21 @@
         const FIXED_BUILDING_GROUPS = ['600관', '700관', '800관', '900관', '기타'];
         const DIRECT_INPUT_VAL = '__DIRECT__';
 
+        function getUnifiedCheckDate(it) {
+            return String(it?.recentCheck || it?.lastCheck || '').trim();
+        }
+
         const DEVICE_CONFIGS = {
             heater: {
                 key: 'heater', label: '가스온풍기', title: '가스온풍기 관리대장',
                 storageKey: 'heater_ledger_v2_gsheet', listKey: 'heaters', removedKey: 'removedHeaters', hasAcType: false,
                 defaultMakers: ['린나이', '귀뚜라미', '경동나비엔', '삼성', 'LG', '캐리어'],
-                guideText: '열 순서: 건물명, 층, 호실, 제조사, 모델명, 상태, 설치일자, 최근점검일, 비고, 점검일, 비고',
+                guideText: '열 순서: 건물명, 층, 호실, 제조사, 모델명, 상태, 설치일자, 최근점검일, 비고, 비고(추가)',
                 columns: [
                     { key: 'building', label: '건물명' }, { key: 'floor', label: '층' }, { key: 'room', label: '호실' },
                     { key: 'maker', label: '제조사' }, { key: 'model', label: '모델명' }, { key: 'status', label: '상태' },
                     { key: 'installDate', label: '설치일자' }, { key: 'recentCheck', label: '최근점검일' },
-                    { key: 'note1', label: '비고' }, { key: 'lastCheck', label: '점검일' }, { key: 'note2', label: '비고(추가)' }
+                    { key: 'note1', label: '비고' }, { key: 'note2', label: '비고(추가)' }
                 ],
                 defaultData: {
                     buildings: [...DEFAULT_BUILDINGS], heaters: [], removedHeaters: [], gasMainList: [],
@@ -848,13 +852,13 @@
                 key: 'aircon', label: '에어컨', title: '에어컨 관리대장',
                 storageKey: 'aircon_ledger_v2_gsheet', listKey: 'aircons', removedKey: 'removedAircons', hasAcType: true,
                 defaultMakers: ['삼성', 'LG', '캐리어', '위니아'],
-                guideText: '열 순서: 건물명, 호실, 호실명, 구분, 형식, 제조사, 모델명, 제조년월, 정격능력, 전압, 냉매, 상태, 점검일, 비고 및 특이사항',
+                guideText: '열 순서: 건물명, 호실, 호실명, 구분, 형식, 제조사, 모델명, 제조년월, 정격능력, 전압, 냉매, 상태, 최근점검일, 비고 및 특이사항',
                 columns: [
                     { key: 'building', label: '건물명' }, { key: 'room', label: '호실' }, { key: 'roomName', label: '호실명' },
                     { key: 'category', label: '구분' }, { key: 'mode', label: '형식' }, { key: 'maker', label: '제조사' },
                     { key: 'model', label: '모델명' }, { key: 'mfgDate', label: '제조년월' }, { key: 'capacity', label: '정격능력' },
                     { key: 'voltage', label: '전압' }, { key: 'refrigerant', label: '냉매' }, { key: 'status', label: '상태' },
-                    { key: 'lastCheck', label: '점검일' }, { key: 'note', label: '비고 및 특이사항' }
+                    { key: 'recentCheck', label: '최근점검일' }, { key: 'note', label: '비고 및 특이사항' }
                 ],
                 defaultData: {
                     buildings: [...DEFAULT_BUILDINGS], aircons: [], removedAircons: [],
@@ -910,7 +914,10 @@
         function rebuildSortedCache(modeKey = activeMode) {
             const c = DEVICE_CONFIGS[modeKey], r = tabRuntime[modeKey];
             const list = r.state?.[c.listKey] || [];
-            const sorted = sortItemsList(list);
+            const sorted = sortItemsList(list).map(it => {
+                const unified = getUnifiedCheckDate(it);
+                return { ...it, recentCheck: unified, lastCheck: unified };
+            });
             if (r.state) r.state[c.listKey] = sorted;
             r.sortedCache = sorted.map(it => ({
                 item: it,
@@ -944,7 +951,10 @@
         function normalizeState(raw, modeKey) {
             const def = DEVICE_CONFIGS[modeKey].defaultData, lk = DEVICE_CONFIGS[modeKey].listKey, rk = DEVICE_CONFIGS[modeKey].removedKey;
             const base = raw && typeof raw === 'object' ? raw : {};
-            const sortedList = sortItemsList(Array.isArray(base[lk]) ? base[lk] : [...def[lk]]);
+            const sortedList = sortItemsList(Array.isArray(base[lk]) ? base[lk] : [...def[lk]]).map(it => {
+                const unified = getUnifiedCheckDate(it);
+                return { ...it, recentCheck: unified, lastCheck: unified };
+            });
             const mergedBuildings = Array.from(new Set([...(Array.isArray(base.buildings) ? base.buildings : []), ...sortedList.map(x => x.building).filter(Boolean)]));
             const normalized = {
                 buildings: mergedBuildings.length ? mergedBuildings : [...def.buildings],
@@ -1217,7 +1227,7 @@
                 cfg().hasAcType ? '<th class="py-2.5 px-2">호실 / 호실명</th><th class="py-2.5 px-2">구분 / 형식</th>' : '<th class="py-2.5 px-2">층 / 호실</th>',
                 '<th class="py-2.5 px-2">제조사 및 모델명</th>',
                 cfg().hasAcType ? '<th class="py-2.5 px-2">제원(정격능력 / 전압 / 냉매 / 제조년월)</th>' : '<th class="py-2.5 px-2">설치일자</th>',
-                '<th class="py-2.5 px-2">상태</th><th class="py-2.5 px-2">점검일</th><th class="py-2.5 px-2">비고</th><th class="py-2.5 px-2 text-right">관리</th>'
+                '<th class="py-2.5 px-2">상태</th><th class="py-2.5 px-2">최근점검일</th><th class="py-2.5 px-2">비고</th><th class="py-2.5 px-2 text-right">관리</th>'
             ].join('');
         }
         function getFilteredItems() {
@@ -1275,7 +1285,9 @@
             const target = getItems().find(x => x.id === id);
             if (!target || target.status === nextStatus) return;
             target.status = nextStatus;
-            if (!target.lastCheck) target.lastCheck = getTodayStr();
+            const unified = getUnifiedCheckDate(target) || getTodayStr();
+            target.recentCheck = unified;
+            target.lastCheck = unified;
             saveState();
             updateStats();
             renderLedger();
@@ -1297,6 +1309,7 @@
                 const noteDisplay = isAc
                     ? (it.note || '-')
                     : ([...new Set([it.note1 || it.note, it.note2].filter(Boolean))].join(' / ') || '-');
+                const checkVal = getUnifiedCheckDate(it);
                 return `<tr class="hover:bg-[#edf3fc]/80 ${chk ? 'bg-[#e3edfb]/70' : ''}">
                     <td class="py-2.5 px-2 text-center"><input type="checkbox" ${chk ? 'checked' : ''} onchange="toggleSelectItem('${it.id}', this.checked)" class="w-4 h-4 rounded"></td>
                     <td class="py-2.5 px-2"><span class="inline-block truncate px-2 py-0.5 rounded-lg bg-[#dce8f9] text-[#194280] text-[11px] font-bold">${escapeHtml(it.building)}</span></td>
@@ -1305,7 +1318,7 @@
                     <td class="py-2.5 px-2"><div class="font-bold truncate">${escapeHtml(it.model)}</div><div class="text-[11px] text-slate-500 truncate">${escapeHtml(it.maker)}</div></td>
                     <td class="py-2.5 px-2 text-slate-700 truncate">${escapeHtml(formatSpecText(it))}</td>
                     <td class="py-2.5 px-2">${statusBadge(it.status)}</td>
-                    <td class="py-2.5 px-2"><input type="text" value="${escapeHtml(it.lastCheck || '')}" onchange="handleInlineCheck('${it.id}', this)" class="w-full px-2 py-1 text-xs rounded-lg border bg-[#edf3fc] border-slate-200"></td>
+                    <td class="py-2.5 px-2"><input type="text" value="${escapeHtml(checkVal)}" onchange="handleInlineCheck('${it.id}', this)" class="w-full px-2 py-1 text-xs rounded-lg border bg-[#edf3fc] border-slate-200"></td>
                     <td class="py-2.5 px-2 text-slate-600 truncate">${escapeHtml(noteDisplay)}</td>
                     <td class="py-2.5 px-2 text-right whitespace-nowrap"><button type="button" onclick="openItemModal('${it.id}')" class="px-2 py-1 bg-[#e8eff9] text-[#2155A4] rounded-lg text-[11px] font-semibold">수정</button> <button type="button" onclick="openRemoveModal('${it.id}')" class="px-2 py-1 bg-rose-50 text-rose-700 rounded-lg text-[11px] font-semibold">철거</button></td>
                 </tr>`;
@@ -1318,6 +1331,7 @@
                 const noteDisplay = isAc
                     ? (it.note || '-')
                     : ([...new Set([it.note1 || it.note, it.note2].filter(Boolean))].join(' / ') || '-');
+                const checkVal = getUnifiedCheckDate(it);
                 const typeLine = isAc && (it.category || it.mode)
                     ? `<div class="text-[11px] text-slate-500">구분/형식: <strong class="text-slate-700">${escapeHtml([it.category, it.mode].filter(Boolean).join(' · '))}</strong></div>`
                     : '';
@@ -1362,8 +1376,8 @@
                                 <span class="text-xs font-semibold text-slate-700 break-words">${escapeHtml(formatSpecText(it))}</span>
                             </div>
                             <div>
-                                <label class="block text-[11px] text-slate-400 mb-0.5">최근 점검일 (입력시 자동저장)</label>
-                                <input type="text" value="${escapeHtml(it.lastCheck || '')}" placeholder="예: 26.11.25" onchange="handleInlineCheck('${it.id}', this)" class="w-full px-2 py-1 text-xs font-semibold rounded-md border bg-white border-slate-200 text-slate-800 focus:outline-none focus:border-[#2155A4]">
+                                <label class="block text-[11px] text-slate-400 mb-0.5">최근점검일 (입력시 자동저장)</label>
+                                <input type="text" value="${escapeHtml(checkVal)}" placeholder="예: 26.11.25" onchange="handleInlineCheck('${it.id}', this)" class="w-full px-2 py-1 text-xs font-semibold rounded-md border bg-white border-slate-200 text-slate-800 focus:outline-none focus:border-[#2155A4]">
                             </div>
                         </div>
 
@@ -1377,8 +1391,12 @@
         function handleInlineCheck(id, el) {
             const t = getItems().find(x => x.id === id); if (!t) return;
             const p = formatShortDate(el.value);
-            if (!p.valid) { showToast('날짜 형식 확인 (예: 26.11.25)', 'error'); el.value = t.lastCheck || ''; return; }
-            t.lastCheck = p.value; el.value = p.value; saveState(); showToast('점검일이 저장되었습니다.', 'success');
+            if (!p.valid) { showToast('날짜 형식 확인 (예: 26.11.25)', 'error'); el.value = getUnifiedCheckDate(t); return; }
+            t.recentCheck = p.value;
+            t.lastCheck = p.value;
+            el.value = p.value;
+            saveState();
+            showToast('최근점검일이 저장되었습니다.', 'success');
         }
         function bulkDeleteItems(onlySelected) {
             const ids = onlySelected ? Array.from(rt().selectedIds) : getFilteredItems().map(x => x.id);
@@ -1593,16 +1611,16 @@
                 document.getElementById('form-note').value = isAc ? (it.note || '') : (it.note1 || it.note || '');
                 populateFormDropdowns(it);
 
+                const checkVal = getUnifiedCheckDate(it);
                 if (isAc) {
                     if (it.category) document.getElementById('form-category').value = it.category;
                     if (it.mode) document.getElementById('form-mode').value = it.mode;
                     document.getElementById('form-ac-cap').value = it.capacity || '';
                     document.getElementById('form-ac-mfg').value = it.mfgDate || '';
-                    document.getElementById('form-ac-check').value = it.lastCheck || '';
+                    document.getElementById('form-ac-check').value = checkVal;
                 } else {
                     document.getElementById('form-h-install').value = it.installDate || '';
-                    document.getElementById('form-h-recent-check').value = it.recentCheck || '';
-                    document.getElementById('form-h-check').value = it.lastCheck || '';
+                    document.getElementById('form-h-recent-check').value = checkVal;
                     document.getElementById('form-h-note2').value = it.note2 || '';
                 }
             } else {
@@ -1615,9 +1633,9 @@
         function handleItemSubmit(e) {
             e.preventDefault();
             const isAc = cfg().hasAcType, makerSel = document.getElementById('form-maker-select').value;
-            const rawCheck = isAc ? document.getElementById('form-ac-check').value : document.getElementById('form-h-check').value;
+            const rawCheck = isAc ? document.getElementById('form-ac-check').value : document.getElementById('form-h-recent-check').value;
             const chk = formatShortDate(rawCheck);
-            if (!chk.valid) { showToast('점검일 형식을 확인해주세요. (예: 26.11.25)', 'error'); return; }
+            if (!chk.valid) { showToast('최근점검일 형식을 확인해주세요. (예: 26.11.25)', 'error'); return; }
             const payload = {
                 building: document.getElementById('form-building').value,
                 floor: document.getElementById('form-floor').value.trim(),
@@ -1625,6 +1643,7 @@
                 maker: makerSel === DIRECT_INPUT_VAL ? document.getElementById('form-maker').value.trim() : makerSel,
                 model: document.getElementById('form-model').value.trim(),
                 status: document.getElementById('form-status').value,
+                recentCheck: chk.value,
                 lastCheck: chk.value,
                 note: document.getElementById('form-note').value.trim()
             };
@@ -1634,11 +1653,8 @@
                 payload.capacity = document.getElementById('form-ac-cap').value.trim(); payload.voltage = document.getElementById('form-ac-volt').value;
                 payload.refrigerant = document.getElementById('form-ac-ref').value;
             } else {
-                const recentChk = formatShortDate(document.getElementById('form-h-recent-check').value);
-                if (!recentChk.valid) { showToast('최근점검일 형식을 확인해주세요.', 'error'); return; }
                 payload.installDate = document.getElementById('form-h-install').value.trim();
                 payload.mfgDate = payload.installDate;
-                payload.recentCheck = recentChk.value;
                 payload.note1 = payload.note; payload.note2 = document.getElementById('form-h-note2').value.trim();
             }
             const editId = document.getElementById('edit-item-id').value;
@@ -1663,15 +1679,22 @@
             reader.onload = (evt) => {
                 const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
                 const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-                parsedImportRows = rawRows.map(r => ({
-                    building: r['건물명'] || '608관', floor: r['층'] || r['호실명'] || '', room: r['호실'] || '',
-                    roomName: r['호실명'] || '', category: r['구분'] || '', mode: r['형식'] || '',
-                    maker: r['제조사'] || '', model: r['모델명'] || '', mfgDate: r['제조년월'] || '',
-                    capacity: r['정격능력'] || '', voltage: r['전압'] || '', refrigerant: r['냉매'] || '',
-                    status: r['상태'] || '정상', lastCheck: r['점검일'] || '', note: r['비고 및 특이사항'] || r['비고'] || ''
-                }));
+                parsedImportRows = rawRows.map(r => {
+                    const checkVal = String(r['최근점검일'] || r['점검일'] || '').trim();
+                    const noteVal = String(r['비고 및 특이사항'] || r['비고'] || '').trim();
+                    return {
+                        building: r['건물명'] || '608관', floor: r['층'] || r['호실명'] || '', room: r['호실'] || '',
+                        roomName: r['호실명'] || '', category: r['구분'] || '', mode: r['형식'] || '',
+                        maker: r['제조사'] || '', model: r['모델명'] || '', mfgDate: r['제조년월'] || '',
+                        capacity: r['정격능력'] || '', voltage: r['전압'] || '', refrigerant: r['냉매'] || '',
+                        status: r['상태'] || '정상', installDate: r['설치일자'] || '',
+                        recentCheck: checkVal, lastCheck: checkVal,
+                        note: noteVal, note1: noteVal, note2: r['비고(추가)'] || ''
+                    };
+                });
                 document.getElementById('excel-preview-box').classList.remove('hidden');
                 document.getElementById('excel-preview-count').textContent = `${parsedImportRows.length}건`;
+                document.getElementById('excel-preview-tbody').innerHTML = parsedImportRows.slice(0, 8).map(r => `<tr><td class="py-1.5 px-3">${escapeHtml(r.building)}</td><td class="py-1.5 px-3">${escapeHtml(r.floor)}</td><td class="py-1.5 px-3">${escapeHtml(r.room)}</td><td class="py-1.5 px-3">${escapeHtml(r.maker)}</td><td class="py-1.5 px-3">${escapeHtml(r.model)}</td><td class="py-1.5 px-3">${escapeHtml(r.status)}</td><td class="py-1.5 px-3">${escapeHtml(r.recentCheck)}</td></tr>`).join('');
                 document.getElementById('btn-confirm-excel-import').disabled = parsedImportRows.length === 0;
             };
             reader.readAsArrayBuffer(file);
@@ -1681,7 +1704,10 @@
             saveState(); closeExcelImportModal(); renderAll(); showToast(`${parsedImportRows.length}건 등록됨`, 'success');
         }
         function downloadExcelTemplate() {
-            const ws = XLSX.utils.json_to_sheet([activeMode === 'aircon' ? { 건물명: '801관', 호실: '2101호', 호실명: '강의실', 구분: '4way', 형식: '냉난방', 제조사: '삼성', 모델명: 'AC072RN4DKH', 상태: '정상' } : { 건물명: '801관', 층: '1층', 호실: '101호', 제조사: '린나이', 모델명: 'RGH-300', 상태: '정상' }]);
+            const ws = XLSX.utils.json_to_sheet([activeMode === 'aircon'
+                ? { 건물명: '801관', 호실: '2101호', 호실명: '강의실', 구분: '4way', 형식: '냉난방', 제조사: '삼성', 모델명: 'AC072RN4DKH', 상태: '정상', 최근점검일: '' }
+                : { 건물명: '801관', 층: '1층', 호실: '101호', 제조사: '린나이', 모델명: 'RGH-300', 상태: '정상', 설치일자: '', 최근점검일: '', 비고: '', '비고(추가)': '' }
+            ]);
             const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '목록'); XLSX.writeFile(wb, `${cfg().label}_양식.xlsx`);
         }
 
@@ -1693,20 +1719,109 @@
             document.getElementById('export-modal').classList.remove('hidden'); document.getElementById('export-modal').classList.add('flex');
         }
         function closeExportModal() { document.getElementById('export-modal').classList.add('hidden'); document.getElementById('export-modal').classList.remove('flex'); }
-        function executeExport(format) {
+
+        function calcExcelTextWidth(text) {
+            const str = String(text ?? '');
+            let units = 0;
+            for (const ch of str) {
+                const code = ch.codePointAt(0);
+                if (code > 0x7F) units += 1.9;
+                else units += 1.1;
+            }
+            return units;
+        }
+
+        function getExportCellValue(it, key) {
+            if (key === 'recentCheck' || key === 'lastCheck') return getUnifiedCheckDate(it);
+            if (key === 'note1') return it.note1 || it.note || '';
+            return it[key] ?? '';
+        }
+
+        async function executeExport(format) {
             const scope = document.querySelector('input[name="export-scope"]:checked')?.value || 'ALL';
             const list = scope === 'CURRENT' ? getFilteredItems() : sortItemsList(getItems());
             const keys = new Set(Array.from(document.querySelectorAll('.export-col-chk:checked')).map(x => x.value));
             const cols = cfg().columns.filter(c => keys.has(c.key));
-            const name = document.getElementById('export-filename').value.trim();
-            if (format === 'csv') {
-                const blob = new Blob(['\uFEFF' + [cols.map(c => c.label), ...list.map(it => cols.map(c => `"${String(it[c.key] ?? '').replace(/"/g, '""')}"`))].map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
-                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}.csv`; a.click();
-            } else {
-                const ws = XLSX.utils.aoa_to_sheet([cols.map(c => c.label), ...list.map(it => cols.map(c => it[c.key] ?? ''))]);
-                const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, cfg().label); XLSX.writeFile(wb, `${name}.xlsx`);
+            const name = (document.getElementById('export-filename').value || `${cfg().label}_관리대장_${getTodayStr()}`).trim();
+
+            if (!cols.length) {
+                showToast('내보낼 열을 1개 이상 선택하세요.', 'error');
+                return;
             }
+
+            if (format === 'csv') {
+                const blob = new Blob(['\uFEFF' + [cols.map(c => c.label), ...list.map(it => cols.map(c => `"${String(getExportCellValue(it, c.key)).replace(/"/g, '""')}"`))].map(r => r.join(',')).join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${name}.csv`; a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+                closeExportModal();
+                return;
+            }
+
+            const thinBorder = {
+                top: { style: 'thin', color: { argb: 'FF000000' } },
+                bottom: { style: 'thin', color: { argb: 'FF000000' } },
+                left: { style: 'thin', color: { argb: 'FF000000' } },
+                right: { style: 'thin', color: { argb: 'FF000000' } }
+            };
+
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet(cfg().label, {
+                views: [{ state: 'frozen', ySplit: 1 }]
+            });
+
+            // 1행: 목록(맑은 고딕 14 굵게, 엑셀 녹색 강조6 40% 더 밝게)
+            const headerRow = ws.addRow(cols.map(c => c.label));
+            headerRow.height = 32;
+            headerRow.eachCell((cell) => {
+                cell.font = { name: '맑은 고딕', size: 14, bold: true, color: { argb: 'FF000000' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EFDA' } };
+                cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                cell.border = thinBorder;
+            });
+
+            // 데이터 행(맑은 고딕 11 일반, 모두 테두리)
+            const rowsData = list.map(it => cols.map(c => getExportCellValue(it, c.key)));
+            rowsData.forEach((vals) => {
+                const row = ws.addRow(vals);
+                row.height = 23;
+                row.eachCell((cell, colNumber) => {
+                    const colKey = cols[colNumber - 1]?.key;
+                    cell.font = { name: '맑은 고딕', size: 11, bold: false, color: { argb: 'FF000000' } };
+                    cell.alignment = {
+                        vertical: 'middle',
+                        horizontal: ['building', 'floor', 'status', 'installDate', 'recentCheck', 'lastCheck', 'category', 'mode'].includes(colKey) ? 'center' : 'left',
+                        wrapText: false
+                    };
+                    cell.border = thinBorder;
+                });
+            });
+
+            // 열너비: 행에 가장 긴 텍스트가 잘리지 않을 길이(여백 + 상한)
+            cols.forEach((c, idx) => {
+                const headerUnits = calcExcelTextWidth(c.label) * (14 / 11) + 4;
+                let maxDataUnits = 0;
+                for (let r = 0; r < rowsData.length; r++) {
+                    const u = calcExcelTextWidth(rowsData[r][idx]);
+                    if (u > maxDataUnits) maxDataUnits = u;
+                }
+                const width = Math.min(60, Math.max(10, Math.ceil(Math.max(headerUnits, maxDataUnits + 3.5))));
+                ws.getColumn(idx + 1).width = width;
+            });
+
+            ws.autoFilter = {
+                from: { row: 1, column: 1 },
+                to: { row: Math.max(1, rowsData.length + 1), column: cols.length }
+            };
+
+            const buffer = await wb.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${name}.xlsx`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
             closeExportModal();
+            showToast('템플릿 엑셀을 다운로드했습니다.', 'success');
         }
 
         const WASTE_TYPES = {
@@ -1883,11 +1998,64 @@
         function closeWasteDetailModal() { document.getElementById('waste-detail-modal').classList.add('hidden'); document.getElementById('waste-detail-modal').classList.remove('flex'); }
         function openWasteExportModal() { document.getElementById('waste-export-modal').classList.remove('hidden'); document.getElementById('waste-export-modal').classList.add('flex'); }
         function closeWasteExportModal() { document.getElementById('waste-export-modal').classList.add('hidden'); document.getElementById('waste-export-modal').classList.remove('flex'); }
-        function exportWasteExcel(scope) {
+        async function exportWasteExcel(scope) {
             const target = scope === 'ALL' ? wasteItems : wasteItems.filter(x => x.categoryGroup === scope);
-            const rows = target.map(x => ({ '사진': (x.photo || x.photoUrl) ? '등록됨' : '미등록', '모델명': x.model || '', '제품명': x.deviceType || '', '제조사': x.maker || '', '수량': Number(x.qty) || 1 }));
-            const ws = XLSX.utils.json_to_sheet(rows); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '폐기물대장');
-            XLSX.writeFile(wb, `폐기물_관리대장_${scope}_${getTodayStr()}.xlsx`); closeWasteExportModal();
+            const headers = ['사진', '모델명', '제품명', '제조사', '수량'];
+            const rows = target.map(x => [
+                (x.photo || x.photoUrl) ? '등록됨' : '미등록',
+                x.model || '',
+                x.deviceType || '',
+                x.maker || '',
+                Number(x.qty) || 1
+            ]);
+
+            const thinBorder = {
+                top: { style: 'thin', color: { argb: 'FF000000' } },
+                bottom: { style: 'thin', color: { argb: 'FF000000' } },
+                left: { style: 'thin', color: { argb: 'FF000000' } },
+                right: { style: 'thin', color: { argb: 'FF000000' } }
+            };
+
+            const wb = new ExcelJS.Workbook();
+            const ws = wb.addWorksheet('폐기물대장', { views: [{ state: 'frozen', ySplit: 1 }] });
+
+            const headerRow = ws.addRow(headers);
+            headerRow.height = 32;
+            headerRow.eachCell((cell) => {
+                cell.font = { name: '맑은 고딕', size: 14, bold: true, color: { argb: 'FF000000' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2EFDA' } };
+                cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                cell.border = thinBorder;
+            });
+
+            rows.forEach((vals) => {
+                const row = ws.addRow(vals);
+                row.height = 23;
+                row.eachCell((cell, colNumber) => {
+                    cell.font = { name: '맑은 고딕', size: 11, bold: false, color: { argb: 'FF000000' } };
+                    cell.alignment = { vertical: 'middle', horizontal: (colNumber === 1 || colNumber === 5) ? 'center' : 'left' };
+                    cell.border = thinBorder;
+                });
+            });
+
+            headers.forEach((h, idx) => {
+                const headerUnits = calcExcelTextWidth(h) * (14 / 11) + 4;
+                let maxDataUnits = 0;
+                for (let r = 0; r < rows.length; r++) {
+                    const u = calcExcelTextWidth(rows[r][idx]);
+                    if (u > maxDataUnits) maxDataUnits = u;
+                }
+                ws.getColumn(idx + 1).width = Math.min(60, Math.max(12, Math.ceil(Math.max(headerUnits, maxDataUnits + 3.5))));
+            });
+
+            const buffer = await wb.xlsx.writeBuffer();
+            const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `폐기물_관리대장_${scope}_${getTodayStr()}.xlsx`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+            closeWasteExportModal();
         }
 
         function showToast(msg, type = 'info') {
