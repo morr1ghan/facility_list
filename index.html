@@ -1771,7 +1771,7 @@
 
             // 1행: 목록(맑은 고딕 14 굵게, 엑셀 녹색 강조6 40% 더 밝게)
             const headerRow = ws.addRow(cols.map(c => c.label));
-            headerRow.height = 32;
+            headerRow.height = 26.25;
             headerRow.eachCell((cell) => {
                 cell.font = { name: '맑은 고딕', size: 14, bold: true, color: { argb: 'FF000000' } };
                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFC6E0B4' } };
