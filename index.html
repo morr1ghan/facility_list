@@ -1783,7 +1783,7 @@
             const rowsData = list.map(it => cols.map(c => getExportCellValue(it, c.key)));
             rowsData.forEach((vals) => {
                 const row = ws.addRow(vals);
-                row.height = 23;
+                row.height = 15.75;
                 row.eachCell((cell, colNumber) => {
                     const colKey = cols[colNumber - 1]?.key;
                     cell.font = { name: '맑은 고딕', size: 11, bold: false, color: { argb: 'FF000000' } };
@@ -2030,7 +2030,7 @@
 
             rows.forEach((vals) => {
                 const row = ws.addRow(vals);
-                row.height = 23;
+                row.height = 15.75;
                 row.eachCell((cell, colNumber) => {
                     cell.font = { name: '맑은 고딕', size: 11, bold: false, color: { argb: 'FF000000' } };
                     cell.alignment = { vertical: 'middle', horizontal: (colNumber === 1 || colNumber === 5) ? 'center' : 'left' };
